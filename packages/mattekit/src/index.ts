@@ -20,3 +20,51 @@ export function detectRuntimeCapabilities(): RuntimeCapabilities {
     offscreenCanvas: typeof OffscreenCanvas !== 'undefined',
   };
 }
+
+export {
+  EDGE_ADJUSTMENT_NONE,
+  MATTE_CONFIGURATION_PHOTO,
+  MATTE_CONFIGURATION_VIDEO,
+  createMatteConfiguration,
+  resolveColorMaskExponent,
+  resolveEdgeFeather,
+  resolveEdgeShift,
+  resolveEdgeTint,
+  resolveEdgeTintBand,
+  resolveGuidedFilterPlan,
+  resolveInwardFeatherWidth,
+  resolveLargeKernelSize,
+  resolveLargePassScale,
+  resolveOddKernelSize,
+  resolveSmallKernelSize,
+  resolveTemporalSmoothing,
+} from './configuration.js';
+export type {
+  AlphaFormat,
+  BlurSize,
+  ColorEstimation,
+  EdgeAdjustment,
+  FeatherWidth,
+  GuidedFilterPlan,
+  MaskChannel,
+  MaskRefinement,
+  MatteConfiguration,
+  MatteConfigurationInput,
+} from './configuration.js';
+
+export { MatteError } from './errors.js';
+export type { MatteErrorCode } from './errors.js';
+
+export { MatteProcessor } from './processor.js';
+export type { MatteProcessorOptions } from './processor.js';
+
+export { DEFAULT_MAX_MEMORY_BYTES, estimateRefinementBytes } from './engine/memoryEstimate.js';
+
+export type {
+  GpuAllocationStats,
+  MaskProvider,
+  MatteColorSpace,
+  MatteImageInput,
+  MatteResult,
+  RefineOptions,
+} from './types.js';

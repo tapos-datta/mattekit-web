@@ -13,12 +13,24 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+        launchOptions: {
+          args: ['--enable-unsafe-webgpu'],
+        },
+      },
     },
   ],
-  webServer: {
-    command: 'pnpm --filter @mattekit/web dev --host 127.0.0.1 --port 4173 --strictPort',
-    url: 'http://127.0.0.1:4173',
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    {
+      command: 'pnpm --filter @mattekit/web dev --host 127.0.0.1 --port 4173 --strictPort',
+      url: 'http://127.0.0.1:4173',
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: 'pnpm --filter @mattekit/web exec vite --config ../../vite.gpu-test.config.ts',
+      url: 'http://127.0.0.1:4174/gpu-harness.html',
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
 });
