@@ -1,0 +1,62 @@
+# MatteKit Web
+
+Local in-browser edge refinement and foreground color decontamination for segmentation masks.
+
+## Workspace Layout
+
+```text
+mattekit-web/
+├── packages/
+│   └── mattekit/    # Zero-dependency TypeScript library for browsers (WebGPU, WebAssembly, Canvas)
+├── apps/
+│   └── web/         # Local Vite + TypeScript web application
+└── e2e/             # Playwright browser end-to-end tests
+```
+
+## Prerequisites
+
+- Node.js 20 or newer
+- pnpm 12 (`corepack enable pnpm`)
+
+## Installation
+
+```bash
+pnpm install
+```
+
+Install the Chromium browser for Playwright end-to-end tests once:
+
+```bash
+pnpm exec playwright install chromium
+```
+
+## Development
+
+Build the core library once, then start the local web application:
+
+```bash
+pnpm --filter mattekit build
+pnpm dev
+```
+
+## Build, Typecheck, and Lint
+
+```bash
+pnpm build         # Build packages/mattekit and apps/web
+pnpm typecheck     # Run strict TypeScript checks across all packages
+pnpm lint          # Run ESLint across the repository
+pnpm format:check  # Check Prettier formatting
+pnpm format        # Format files with Prettier
+```
+
+## Testing
+
+```bash
+pnpm test          # Run Vitest unit tests in all packages
+pnpm test:e2e      # Run Playwright browser end-to-end tests
+```
+
+## Project Documentation
+
+- [GOAL.md](./GOAL.md): Project goal, MatteKit 0.4.0 parity requirements, and milestones.
+- [ENGINEERING_STANDARDS.md](./ENGINEERING_STANDARDS.md): Engineering and code quality standards.
