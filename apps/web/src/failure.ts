@@ -1,5 +1,6 @@
 import { MatteError } from 'mattekit';
 import { ImageLoadError } from './imageLoader.js';
+import { SampleLoadError } from './samples.js';
 
 /** What the user can do after a failure, apart from choosing other files. */
 export type Recovery =
@@ -71,6 +72,13 @@ export function describeFailure(error: unknown, photo: ImageBitmap | null): Fail
   if (error instanceof ImageLoadError) {
     return {
       message: `"${error.fileName}" is not an image that this browser can open. Use a PNG, JPEG, or WebP file.`,
+      recovery: { kind: 'none' },
+    };
+  }
+  if (error instanceof SampleLoadError) {
+    return {
+      message:
+        'The sample could not be loaded. Check the connection, or use your own photo and mask.',
       recovery: { kind: 'none' },
     };
   }

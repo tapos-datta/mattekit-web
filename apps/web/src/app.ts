@@ -3,14 +3,17 @@ import { createControlPanel } from './components/controlPanel.js';
 import { createDropZone } from './components/dropZone.js';
 import type { DropZone } from './components/dropZone.js';
 import { PreviewCanvas } from './components/previewCanvas.js';
-import type { PreviewLayer } from './components/previewCanvas.js';
+import type { PreviewLayer, PreviewReference } from './components/previewCanvas.js';
+import { createSamplePicker } from './components/samplePicker.js';
+import type { SamplePicker } from './components/samplePicker.js';
 import { createUnavailableScreen } from './components/unavailableScreen.js';
 import { element } from './element.js';
 import { describeFailure } from './failure.js';
 import type { Failure } from './failure.js';
 import { RefinementController } from './refinementController.js';
 import type { RefinementState } from './refinementController.js';
-import { loadSampleFiles } from './sampleImages.js';
+import { SAMPLES, loadSampleFiles } from './samples.js';
+import type { Sample } from './samples.js';
 
 const DOWNLOAD_URL_LIFETIME_MILLISECONDS = 60_000;
 
@@ -44,6 +47,7 @@ function preventFileNavigation(): void {
 
 function createEditor(): { root: HTMLElement; start: () => Promise<void> } {
   let controller: RefinementController | null = null;
+  let samplePicker: SamplePicker | null = null;
   let dropZones: { photo: DropZone; mask: DropZone } | null = null;
   const status = element('p', { className: 'status' });
   status.setAttribute('role', 'status');
@@ -95,6 +99,7 @@ function createEditor(): { root: HTMLElement; start: () => Promise<void> } {
     delete status.dataset['tone'];
     const photoName = controller?.photoName ?? null;
     const maskName = controller?.maskName ?? null;
+    samplePicker?.showSelection(controller?.sampleId ?? null);
     dropZones?.photo.showFileName(photoName);
     dropZones?.mask.showFileName(maskName);
     switch (state.kind) {
@@ -145,7 +150,7 @@ function createEditor(): { root: HTMLElement; start: () => Promise<void> } {
   const layerSelect = element(
     'select',
     { id: 'layer' },
-    element('option', { value: 'cutout' }, 'Cutout'),
+    element('option', { value: 'cutout' }, 'MatteKit'),
     element('option', { value: 'mask' }, 'Mask'),
     element('option', { value: 'foreground' }, 'Foreground colors'),
   );
@@ -153,6 +158,16 @@ function createEditor(): { root: HTMLElement; start: () => Promise<void> } {
     const layer = layerSelect.value as PreviewLayer;
     preview.setLayer(layer);
     void controller?.setForegroundNeeded(layer === 'foreground');
+  });
+
+  const referenceSelect = element(
+    'select',
+    { id: 'reference' },
+    element('option', { value: 'photo' }, 'Photo'),
+    element('option', { value: 'maskOnly' }, 'Mask only'),
+  );
+  referenceSelect.addEventListener('change', () => {
+    preview.setReference(referenceSelect.value as PreviewReference);
   });
 
   const backgroundColor = element('input', { type: 'color', id: 'color', value: '#2e7d32' });
@@ -183,12 +198,14 @@ function createEditor(): { root: HTMLElement; start: () => Promise<void> } {
   const toolbar = element(
     'div',
     { className: 'toolbar' },
-    element('label', { htmlFor: 'layer' }, 'View'),
+    element('label', { htmlFor: 'reference' }, 'Compare'),
+    referenceSelect,
+    element('label', { htmlFor: 'layer' }, 'with'),
     layerSelect,
     element('label', { htmlFor: 'background' }, 'Background'),
     backgroundSelect,
     backgroundColor,
-    element('label', { htmlFor: 'split' }, 'Before and after'),
+    element('label', { htmlFor: 'split' }, 'Split'),
     splitSlider,
     element(
       'div',
@@ -237,14 +254,17 @@ function createEditor(): { root: HTMLElement; start: () => Promise<void> } {
           onFile: (file) => void started.setMask(file),
         }),
       };
+      const showSample = (sample: Sample): void => {
+        void started.showSample(sample.id, () => loadSampleFiles(sample));
+      };
+      samplePicker = createSamplePicker(SAMPLES, showSample);
+      sidebar.append(samplePicker.root);
       sidebar.append(dropZones.photo.root, dropZones.mask.root, panel);
       showState({ kind: 'empty' });
-      loadSampleFiles()
-        .then(({ photo, mask }) => started.setSample(photo, mask))
-        .catch((error: unknown) => {
-          // The editor also works without the sample.
-          console.warn('The sample images could not be loaded.', error);
-        });
+      const [firstSample] = SAMPLES;
+      if (firstSample) {
+        showSample(firstSample);
+      }
     },
   };
 }

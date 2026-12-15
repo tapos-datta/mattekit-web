@@ -2,6 +2,8 @@ import { element } from '../element.js';
 import type { Refinement } from '../refinementController.js';
 
 export type PreviewLayer = 'cutout' | 'mask' | 'foreground';
+/** What the left side of the split shows. */
+export type PreviewReference = 'photo' | 'maskOnly';
 export type PreviewBackground =
   { readonly kind: 'checkerboard' } | { readonly kind: 'color'; readonly color: string };
 
@@ -38,12 +40,36 @@ function maskFromCutout(cutout: ImageData): OffscreenCanvas {
   return canvasFromPixels(mask);
 }
 
-/** Draws the photo on the left of the split and the selected result on the right, with zoom and pan. */
+/** The photo with the final mask as alpha and its original edge colors: a cutout without MatteKit. */
+function maskedPhoto(refinement: Refinement): OffscreenCanvas {
+  const canvas = canvasFromPixels(refinement.cutout);
+  const context = canvas.getContext('2d');
+  if (context) {
+    context.globalCompositeOperation = 'source-in';
+    context.drawImage(refinement.photo, 0, 0, canvas.width, canvas.height);
+  }
+  return canvas;
+}
+
+const REFERENCE_CAPTIONS: Record<PreviewReference, string> = {
+  photo: 'Photo',
+  maskOnly: 'Mask only',
+};
+
+const LAYER_CAPTIONS: Record<PreviewLayer, string> = {
+  cutout: 'MatteKit',
+  mask: 'Mask',
+  foreground: 'Foreground colors',
+};
+
+/** Draws the reference on the left of the split and the selected result on the right, with zoom and pan. */
 export class PreviewCanvas {
   readonly root: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
   private refinement: Refinement | null = null;
   private layerCanvases = new Map<PreviewLayer, OffscreenCanvas>();
+  private maskOnlyCanvas: OffscreenCanvas | null = null;
+  private reference: PreviewReference = 'photo';
   private layer: PreviewLayer = 'cutout';
   private background: PreviewBackground = { kind: 'checkerboard' };
   private split = 0.5;
@@ -53,6 +79,8 @@ export class PreviewCanvas {
   private checkerboard: OffscreenCanvas | null = null;
   private isDrawRequested = false;
   private readonly onSplitChange: (split: number) => void;
+  private readonly referenceCaption = element('span', { className: 'preview-caption' });
+  private readonly layerCaption = element('span', { className: 'preview-caption is-result' });
 
   constructor(onSplitChange: (split: number) => void) {
     this.onSplitChange = onSplitChange;
@@ -60,9 +88,16 @@ export class PreviewCanvas {
     this.canvas.setAttribute('role', 'img');
     this.canvas.setAttribute(
       'aria-label',
-      'Preview with the photo on the left and the result on the right. Use the arrow keys to move, and plus and minus to zoom.',
+      'Preview with the original on the left and the result on the right. Use the arrow keys to move, and plus and minus to zoom.',
     );
-    this.root = element('div', { className: 'preview-stage' }, this.canvas);
+    this.root = element(
+      'div',
+      { className: 'preview-stage' },
+      this.canvas,
+      this.referenceCaption,
+      this.layerCaption,
+    );
+    this.updateCaptions();
     new ResizeObserver(() => this.requestDraw()).observe(this.root);
     this.canvas.addEventListener('wheel', (event) => this.handleWheel(event), { passive: false });
     this.canvas.addEventListener('pointerdown', (event) => this.handlePointerDown(event));
@@ -73,6 +108,7 @@ export class PreviewCanvas {
     const previous = this.refinement;
     this.refinement = refinement;
     this.layerCanvases.clear();
+    this.maskOnlyCanvas = null;
     if (
       previous?.cutout.width !== refinement.cutout.width ||
       previous.cutout.height !== refinement.cutout.height
@@ -85,11 +121,19 @@ export class PreviewCanvas {
   clear(): void {
     this.refinement = null;
     this.layerCanvases.clear();
+    this.maskOnlyCanvas = null;
+    this.requestDraw();
+  }
+
+  setReference(reference: PreviewReference): void {
+    this.reference = reference;
+    this.updateCaptions();
     this.requestDraw();
   }
 
   setLayer(layer: PreviewLayer): void {
     this.layer = layer;
+    this.updateCaptions();
     this.requestDraw();
   }
 
@@ -101,6 +145,11 @@ export class PreviewCanvas {
   setSplit(split: number): void {
     this.split = Math.min(Math.max(split, 0), 1);
     this.requestDraw();
+  }
+
+  private updateCaptions(): void {
+    this.referenceCaption.textContent = REFERENCE_CAPTIONS[this.reference];
+    this.layerCaption.textContent = LAYER_CAPTIONS[this.layer];
   }
 
   fit(): void {
@@ -261,6 +310,14 @@ export class PreviewCanvas {
     return this.checkerboard;
   }
 
+  private fillBackground(context: CanvasRenderingContext2D, area: Placement): void {
+    context.fillStyle =
+      this.background.kind === 'color'
+        ? this.background.color
+        : (context.createPattern(this.checkerboardTile(), 'repeat') ?? '#ffffff');
+    context.fillRect(area.x, area.y, area.width, area.height);
+  }
+
   private draw(): void {
     const pixelRatio = window.devicePixelRatio;
     this.canvas.width = Math.round(this.root.clientWidth * pixelRatio);
@@ -280,11 +337,7 @@ export class PreviewCanvas {
     context.rect(splitX, y, x + width - splitX, height);
     context.clip();
     if (this.layer === 'cutout') {
-      context.fillStyle =
-        this.background.kind === 'color'
-          ? this.background.color
-          : (context.createPattern(this.checkerboardTile(), 'repeat') ?? '#ffffff');
-      context.fillRect(x, y, width, height);
+      this.fillBackground(context, { x, y, width, height });
     }
     const layer = this.layerCanvas(refinement);
     if (layer) {
@@ -296,7 +349,13 @@ export class PreviewCanvas {
     context.beginPath();
     context.rect(x, y, splitX - x, height);
     context.clip();
-    context.drawImage(refinement.photo, x, y, width, height);
+    if (this.reference === 'maskOnly') {
+      this.fillBackground(context, { x, y, width, height });
+      this.maskOnlyCanvas ??= maskedPhoto(refinement);
+      context.drawImage(this.maskOnlyCanvas, x, y, width, height);
+    } else {
+      context.drawImage(refinement.photo, x, y, width, height);
+    }
     context.restore();
 
     if (this.split > 0 && this.split < 1) {

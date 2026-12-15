@@ -2,6 +2,24 @@
 
 Local in-browser edge refinement and foreground color decontamination for segmentation masks.
 
+## Examples
+
+Each photo is cut out with the same mask twice and shown over a new plain color. "Mask only" is the photo multiplied by the mask, with its original edge colors. "Mask + MatteKit" is the output of this library with default settings. The close-ups are where the two differ most.
+
+![Curls on a light wall: the pale rim of the wall is gone after MatteKit](docs/images/example-curls-light-wall.jpg)
+
+![Sunlit curls: the yellow light at the edge is reduced after MatteKit](docs/images/example-sunlit-curls.jpg)
+
+![Black hair in the wind: the pale background in the strands is gone after MatteKit](docs/images/example-black-hair-wind.jpg)
+
+### Limits
+
+MatteKit changes colors, not the mask. An object that the mask includes, such as a twig or a blade of grass, stays in the cutout. In strong motion blur, part of the edge can turn gray:
+
+![Flying red hair: the blurred edge at the top right turns gray after MatteKit](docs/images/example-flying-red-hair.jpg)
+
+The demo application contains these photos and two more. All photos are CC0; see the [credits](apps/web/src/assets/samples/CREDITS.md).
+
 ## Workspace Layout
 
 ```text
@@ -39,7 +57,7 @@ pnpm --filter mattekit build
 pnpm dev
 ```
 
-Open the printed address in a browser with WebGPU. The app starts with a sample. Drop a photo and its mask, change the settings, and download the cutout as a PNG. A photo that needs more than 4 GB of GPU memory is refined at a reduced size only after you accept it.
+Open the printed address in a browser with WebGPU. The app starts with a sample. Set "Compare" to "Mask only" to see the same cutout without MatteKit beside the result. Drop a photo and its mask, change the settings, and download the cutout as a PNG. A photo that needs more than 4 GB of GPU memory is refined at a reduced size only after you accept it.
 
 ## Build, Typecheck, and Lint
 
@@ -58,10 +76,6 @@ pnpm test          # Run Vitest unit tests in all packages
 pnpm test:gpu      # Run only the GPU parity tests
 pnpm test:e2e      # Run all Playwright browser tests
 ```
-
-## Sample Images
-
-`apps/web/src/assets/sample-photo.jpg` and `sample-mask.png` are reduced copies of image `40582488762_3ff469cfd2_o` from the [PPM-100](https://github.com/ZHKKKe/PPM) dataset. The mask has the [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) license, which does not permit commercial use. The photo is from Flickr, under a Creative Commons license that permits commercial use and changes.
 
 ## Project Documentation
 

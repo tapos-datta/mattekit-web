@@ -89,16 +89,80 @@ test('refines an uploaded photo and downloads the same cutout as the Swift tool'
   expect(pageErrors).toEqual([]);
 });
 
-test('starts with the sample and replaces it with the files of the user', async ({ page }) => {
+test('starts with a sample and replaces it with the files of the user', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('status')).toContainText('1920 × 1280 px');
-  await expect(page.getByRole('button', { name: 'Download PNG' })).toBeEnabled();
+  await expect(page.getByRole('status')).toContainText('1600 × 1067 px');
+  await expect(page.getByRole('radio', { name: 'Curls on a light wall' })).toBeChecked();
 
   await page.locator('#photo').setInputFiles(fixture('scene-149x97'));
   await expect(page.getByRole('status')).toHaveText('Add the mask of this photo.');
   await expect(page.getByRole('button', { name: 'Download PNG' })).toBeDisabled();
+  await expect(page.locator('.sample input:checked')).toHaveCount(0);
   await page.locator('#mask').setInputFiles(fixture('mask-149x97'));
   await expect(page.getByRole('status')).toContainText('149 × 97 px');
+});
+
+test('refines every sample, also with the keyboard', async ({ page }) => {
+  await page.goto('/');
+  const status = page.getByRole('status');
+  await expect(status).toContainText('refined in');
+  const samples = page.locator('.sample input');
+  const count = await samples.count();
+  expect(count).toBe(6);
+  await samples.first().focus();
+  for (let index = 1; index < count; index += 1) {
+    await page.keyboard.press('ArrowRight');
+    const id = await samples.nth(index).getAttribute('value');
+    await expect(samples.nth(index)).toBeChecked();
+    await expect(page.locator('.drop-zone-detail').first()).toHaveText(`${id}.jpg`);
+    await expect(status).toContainText('refined in');
+    await expect(status).not.toHaveAttribute('data-tone');
+  }
+});
+
+test('explains a sample that cannot be loaded', async ({ page }) => {
+  await page.route(/dog-on-grass\.jpg/, (route) => route.abort());
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText('refined in');
+  await page.locator('.sample').last().click();
+  await expect(page.getByRole('status')).toContainText('The sample could not be loaded');
+  await expect(page.getByRole('radio', { name: 'Curls on a light wall' })).toBeChecked();
+});
+
+test('shows the original edge colors in the mask only view', async ({ page }) => {
+  await openWithImages(page);
+  await page.getByLabel('Background', { exact: true }).selectOption('color');
+  await page.getByLabel('Background color').fill('#000000');
+  await page.getByLabel('Compare').selectOption('maskOnly');
+  await expect(page.locator('.preview-caption').first()).toHaveText('Mask only');
+
+  const points = [0.3, 0.35, 0.4, 0.5, 0.6, 0.65, 0.7];
+  const read = async (): Promise<number[][]> => {
+    const pixels: number[][] = [];
+    for (const x of points) {
+      pixels.push(await previewPixel(page, x, 0.4));
+    }
+    return pixels;
+  };
+  await setSlider(page, 'split', 1);
+  const maskOnly = await read();
+  expect(await previewPixel(page, 0.5, 0.02)).toEqual([0, 0, 0, 255]);
+
+  await page.getByLabel('Compare').selectOption('photo');
+  const photo = await read();
+  await page.getByLabel('with', { exact: true }).selectOption('mask');
+  await setSlider(page, 'split', 0);
+  const mask = await read();
+  let softPixels = 0;
+  points.forEach((_, index) => {
+    const alpha = (mask[index]?.[0] ?? 0) / 255;
+    softPixels += alpha > 0 && alpha < 1 ? 1 : 0;
+    for (let channel = 0; channel < 3; channel += 1) {
+      const expected = (photo[index]?.[channel] ?? 0) * alpha;
+      expect(Math.abs((maskOnly[index]?.[channel] ?? 0) - expected)).toBeLessThanOrEqual(12);
+    }
+  });
+  expect(softPixels).toBeGreaterThan(0);
 });
 
 test('changes the view, the background, and the settings', async ({ page }) => {
@@ -110,11 +174,11 @@ test('changes the view, the background, and the settings', async ({ page }) => {
   // The stage is wider than the photo, so a point near the top center is background.
   expect(await previewPixel(page, 0.5, 0.02)).toEqual([255, 0, 0, 255]);
 
-  await page.getByLabel('View', { exact: true }).selectOption('mask');
+  await page.getByLabel('with', { exact: true }).selectOption('mask');
   expect(await previewPixel(page, 0.5, 0.02)).toEqual([0, 0, 0, 255]);
   expect(await previewPixel(page, 0.5, 0.5)).toEqual([255, 255, 255, 255]);
 
-  await page.getByLabel('View', { exact: true }).selectOption('foreground');
+  await page.getByLabel('with', { exact: true }).selectOption('foreground');
   await expect(page.getByRole('status')).toContainText('149 × 97 px');
   await expect.poll(() => previewPixel(page, 0.5, 0.5)).not.toEqual([255, 255, 255, 255]);
 

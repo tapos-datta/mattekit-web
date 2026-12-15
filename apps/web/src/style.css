@@ -129,6 +129,65 @@ input[type='range'] {
   border-right: 1px solid var(--line);
 }
 
+.sample-picker {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.sample-picker legend {
+  padding: 0;
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}
+
+.sample-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.375rem;
+}
+
+.sample {
+  position: relative;
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.sample img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+.sample:has(input:checked) {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--accent);
+}
+
+.sample:has(input:focus-visible) {
+  outline: 2px solid var(--text);
+  outline-offset: 4px;
+}
+
+.sample-lesson,
+.sample-credit {
+  margin: 0.5rem 0 0;
+  font-size: 0.8125rem;
+}
+
+.sample-credit {
+  margin-top: 0.125rem;
+  color: var(--muted);
+}
+
+.sample-credit a {
+  color: inherit;
+}
+
 .drop-zone {
   position: relative;
   display: grid;
@@ -280,6 +339,23 @@ details summary {
   min-height: 0;
   overflow: hidden;
   background: var(--canvas);
+}
+
+.preview-caption {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.25rem;
+  background: rgb(0 0 0 / 65%);
+  color: #ffffff;
+  font-size: 0.8125rem;
+  pointer-events: none;
+}
+
+.preview-caption.is-result {
+  right: 0.5rem;
+  left: auto;
 }
 
 .preview-canvas {

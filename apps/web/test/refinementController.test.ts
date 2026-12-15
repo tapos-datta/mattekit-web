@@ -61,6 +61,11 @@ class FakeProcessor {
 }
 
 const bitmaps: FakeBitmap[] = [];
+const sampleFiles = (name: string) => () =>
+  Promise.resolve({
+    photo: new File([], `${name}.jpg`),
+    mask: new File([], `${name}-mask.png`),
+  });
 const photoFile = new File(['photo'], 'portrait.jpg');
 const maskFile = new File(['mask'], 'mask.png');
 
@@ -203,7 +208,7 @@ describe('RefinementController', () => {
       onState: (state) => states.push(state),
       createProcessor: () => Promise.resolve(processor as RefinementProcessor),
     });
-    void controller.setSample(new File([], 'sample.jpg'), new File([], 'sample-mask.png'));
+    void controller.showSample('first', sampleFiles('first'));
     await vi.waitFor(() => expect(processor.pending).toHaveLength(1));
     processor.latest().finish();
     await vi.waitFor(() => expect(states.at(-1)?.kind).toBe('ready'));
@@ -212,14 +217,57 @@ describe('RefinementController', () => {
     expect(states.at(-1)?.kind).toBe('empty');
     expect(controller.photoName).toBe('portrait.jpg');
     expect(controller.maskName).toBeNull();
+    expect(controller.sampleId).toBeNull();
     expect(controller.canExport).toBe(false);
   });
 
-  it('ignores the sample when the user already added a file', async () => {
+  it('shows the newest sample when an older one loads later', async () => {
     const { controller, processors } = await createLoadedController();
-    await controller.setSample(new File([], 'sample.jpg'), new File([], 'sample-mask.png'));
+    let finishSlowLoad = (): void => undefined;
+    const slow = controller.showSample(
+      'slow',
+      () =>
+        new Promise((resolve) => {
+          finishSlowLoad = () => void sampleFiles('slow')().then(resolve);
+        }),
+    );
+    void controller.showSample('fast', sampleFiles('fast'));
+    await vi.waitFor(() => expect(controller.photoName).toBe('fast.jpg'));
+    finishSlowLoad();
+    await slow;
+    expect(controller.photoName).toBe('fast.jpg');
+    expect(controller.sampleId).toBe('fast');
+    processors[0]?.latest().finish();
+  });
+
+  it('keeps a file that the user adds while a sample loads', async () => {
+    const { controller, processors } = await createLoadedController();
+    processors[0]?.latest().finish();
+    let finishLoad = (): void => undefined;
+    const loading = controller.showSample(
+      'slow',
+      () =>
+        new Promise((resolve) => {
+          finishLoad = () => void sampleFiles('slow')().then(resolve);
+        }),
+    );
+    void controller.setPhoto(new File([], 'newer.jpg'));
+    await vi.waitFor(() => expect(controller.photoName).toBe('newer.jpg'));
+    finishLoad();
+    await loading;
+    expect(controller.photoName).toBe('newer.jpg');
+    expect(controller.sampleId).toBeNull();
+  });
+
+  it('keeps the shown images when a sample cannot be loaded', async () => {
+    const { controller, processors, states } = await createLoadedController();
+    processors[0]?.latest().finish();
+    await vi.waitFor(() => expect(states.at(-1)?.kind).toBe('ready'));
+    await controller.showSample('missing', () => Promise.reject(new Error('offline')));
+    expect(states.at(-1)?.kind).toBe('failed');
     expect(controller.photoName).toBe('portrait.jpg');
-    expect(processors[0]?.pending).toHaveLength(1);
+    expect(controller.sampleId).toBeNull();
+    expect(controller.canExport).toBe(true);
   });
 
   it('creates one processor when restart is requested twice, and applies later settings', async () => {
