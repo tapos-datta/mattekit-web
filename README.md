@@ -2,9 +2,9 @@
 
 Local in-browser edge refinement and foreground color decontamination for segmentation masks. For iOS and macOS, use the Swift package [MatteKit](https://github.com/tapos-datta/MatteKit).
 
-**[Open the live demo](https://tapos-datta.github.io/mattekit-web/)** in a browser with WebGPU. Your photos stay on your device.
+**[Open the live demo](https://mattekit.dattavision.com)** in a browser with WebGPU. Your photos stay on your device.
 
-[![The demo: the same cutout without MatteKit on the left and with MatteKit on the right, on a dark background](docs/images/demo.jpg)](https://tapos-datta.github.io/mattekit-web/)
+[![The demo: the same cutout without MatteKit on the left and with MatteKit on the right, on a dark background](docs/images/demo.jpg)](https://mattekit.dattavision.com)
 
 ## Examples
 
