@@ -5,14 +5,89 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#1e2024" />
+    <title>MatteKit Web — Edge Refinement &amp; Color Decontamination for Cutouts</title>
     <meta
       name="description"
-      content="Clean edges for any cutout: removes the old background color from hair and fur, in your browser."
+      content="Local in-browser WebGPU edge refinement and foreground color decontamination for segmentation masks. Removes background color spill from hair and fur with no uploads."
     />
-    <title>MatteKit Web</title>
+    <link rel="canonical" href="https://mattekit.dattavision.com/" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MatteKit Web" />
+    <meta
+      property="og:title"
+      content="MatteKit Web — Edge Refinement &amp; Color Decontamination for Cutouts"
+    />
+    <meta
+      property="og:description"
+      content="Clean edges for any cutout in your browser with WebGPU. Removes old background color from hair and fur locally, with zero uploads."
+    />
+    <meta property="og:url" content="https://mattekit.dattavision.com/" />
+    <meta property="og:image" content="https://mattekit.dattavision.com/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="MatteKit Web side-by-side comparison showing a hair cutout without MatteKit on the left and with MatteKit edge color decontamination on the right"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="MatteKit Web — Edge Refinement &amp; Color Decontamination for Cutouts"
+    />
+    <meta
+      name="twitter:description"
+      content="Clean edges for any cutout in your browser with WebGPU. Removes old background color from hair and fur locally, with zero uploads."
+    />
+    <meta name="twitter:image" content="https://mattekit.dattavision.com/og-image.jpg" />
+    <meta
+      name="twitter:image:alt"
+      content="MatteKit Web side-by-side comparison showing a hair cutout without MatteKit on the left and with MatteKit edge color decontamination on the right"
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "MatteKit Web",
+        "url": "https://mattekit.dattavision.com/",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Any (WebGPU browser)",
+        "browserRequirements": "Requires a browser with WebGPU support",
+        "description": "Local in-browser WebGPU edge refinement and foreground color decontamination for segmentation masks. Removes background color spill from hair and fur with no server uploads.",
+        "license": "https://opensource.org/licenses/MIT",
+        "codeRepository": "https://github.com/tapos-datta/mattekit-web",
+        "author": {
+          "@type": "Person",
+          "name": "Tapos Datta",
+          "url": "https://dattavision.com"
+        },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <noscript>
+        <main style="max-width: 40rem; margin: 3rem auto; padding: 0 1.25rem; font-family: system-ui, sans-serif; color: #f4f6fa;">
+          <h1>MatteKit Web</h1>
+          <p>
+            Local in-browser WebGPU edge refinement and foreground color decontamination for
+            segmentation masks. Removes background color spill from hair and fur on your device
+            with no server uploads.
+          </p>
+          <p>Enable JavaScript in a WebGPU-capable browser to open the interactive demo.</p>
+          <p>
+            <a href="https://github.com/tapos-datta/mattekit-web" style="color: #9bc0ff;">GitHub repository</a>
+            &middot;
+            <a href="https://github.com/tapos-datta/MatteKit" style="color: #9bc0ff;">iOS and macOS Swift SDK</a>
+          </p>
+        </main>
+      </noscript>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
