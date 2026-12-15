@@ -294,6 +294,13 @@ function createEditor(): { header: HTMLElement; root: HTMLElement; start: () => 
     header,
     root,
     start: async () => {
+      status.textContent = 'Starting WebGPU…';
+      status.dataset['state'] = 'working';
+      // The first sample downloads while WebGPU compiles its shaders, so the two waits overlap.
+      const [firstSample] = SAMPLES;
+      const firstSampleFiles = firstSample ? loadSampleFiles(firstSample) : null;
+      // Without a handler, a failed WebGPU start would also report this download as unhandled.
+      firstSampleFiles?.catch(() => undefined);
       const started = await RefinementController.create({ onState: showState });
       controller = started;
       const panel = createControlPanel(started.configuration, (configuration) => {
@@ -330,9 +337,8 @@ function createEditor(): { header: HTMLElement; root: HTMLElement; start: () => 
         panel,
       );
       showState({ kind: 'empty' });
-      const [firstSample] = SAMPLES;
-      if (firstSample) {
-        showSample(firstSample);
+      if (firstSample && firstSampleFiles) {
+        void started.showSample(firstSample.id, () => firstSampleFiles);
       }
     },
   };
@@ -341,9 +347,10 @@ function createEditor(): { header: HTMLElement; root: HTMLElement; start: () => 
 export async function mountApp(container: HTMLElement): Promise<void> {
   preventFileNavigation();
   const editor = createEditor();
+  // The workspace shows at once. Shader compilation in WebGPU can take seconds on a first visit.
+  container.replaceChildren(editor.header, editor.root);
   try {
     await editor.start();
-    container.replaceChildren(editor.header, editor.root);
   } catch (error) {
     const { message } = describeFailure(error, null);
     container.replaceChildren(createHeader(), createUnavailableScreen(message));
