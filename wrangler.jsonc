@@ -1,0 +1,9 @@
+{
+  "name": "mattekit-web",
+  "compatibility_date": "2026-12-15",
+  // The demo is static files only, so the Worker has no script. Without this file, Wrangler
+  // cannot choose between the apps of the pnpm workspace and stops the deploy.
+  "assets": {
+    "directory": "./apps/web/dist",
+  },
+}
