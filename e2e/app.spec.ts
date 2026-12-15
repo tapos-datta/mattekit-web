@@ -139,9 +139,9 @@ test('explains a sample that cannot be loaded', async ({ page }) => {
 
 test('shows the original edge colors in the mask only view', async ({ page }) => {
   await openWithImages(page);
-  await page.getByLabel('Background', { exact: true }).selectOption('color');
+  await page.getByRole('radio', { name: 'Custom color' }).check();
   await page.getByLabel('Background color').fill('#000000');
-  await page.getByLabel('Compare').selectOption('maskOnly');
+  await page.getByRole('radio', { name: 'Mask only' }).check();
   await expect(page.locator('.preview-caption').first()).toHaveText('Mask only');
 
   const points = [0.3, 0.35, 0.4, 0.5, 0.6, 0.65, 0.7];
@@ -154,11 +154,11 @@ test('shows the original edge colors in the mask only view', async ({ page }) =>
   };
   await setSlider(page, 'split', 1);
   const maskOnly = await read();
-  expect(await previewPixel(page, 0.5, 0.02)).toEqual([0, 0, 0, 255]);
+  expect(await previewPixel(page, 0.5, 0.06)).toEqual([0, 0, 0, 255]);
 
-  await page.getByLabel('Compare').selectOption('photo');
+  await page.getByRole('radio', { name: 'Photo' }).check();
   const photo = await read();
-  await page.getByLabel('with', { exact: true }).selectOption('mask');
+  await page.getByRole('radio', { name: 'Mask', exact: true }).check();
   await setSlider(page, 'split', 0);
   const mask = await read();
   let softPixels = 0;
@@ -177,16 +177,16 @@ test('changes the view, the background, and the settings', async ({ page }) => {
   await openWithImages(page);
   await setSlider(page, 'split', 0);
 
-  await page.getByLabel('Background', { exact: true }).selectOption('color');
+  await page.getByRole('radio', { name: 'Custom color' }).check();
   await page.getByLabel('Background color').fill('#ff0000');
   // The stage is wider than the photo, so a point near the top center is background.
-  expect(await previewPixel(page, 0.5, 0.02)).toEqual([255, 0, 0, 255]);
+  expect(await previewPixel(page, 0.5, 0.06)).toEqual([255, 0, 0, 255]);
 
-  await page.getByLabel('with', { exact: true }).selectOption('mask');
-  expect(await previewPixel(page, 0.5, 0.02)).toEqual([0, 0, 0, 255]);
+  await page.getByRole('radio', { name: 'Mask', exact: true }).check();
+  expect(await previewPixel(page, 0.5, 0.06)).toEqual([0, 0, 0, 255]);
   expect(await previewPixel(page, 0.5, 0.5)).toEqual([255, 255, 255, 255]);
 
-  await page.getByLabel('with', { exact: true }).selectOption('foreground');
+  await page.getByRole('radio', { name: 'Colors' }).check();
   await expect(page.getByRole('status')).toContainText('149 × 97 px');
   await expect.poll(() => previewPixel(page, 0.5, 0.5)).not.toEqual([255, 255, 255, 255]);
 

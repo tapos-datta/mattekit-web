@@ -121,10 +121,11 @@ export const CONTROLS: readonly Control[] = [
     id: 'inward-feather',
     label: 'Inward feather',
     hint: 'Cleans colors further inside the edge. The transparency does not change.',
+    isAdvanced: true,
     options: [
       { value: 'off', label: 'Off' },
       { value: 'automatic', label: 'Automatic' },
-      { value: 'pixels', label: 'Custom width' },
+      { value: 'pixels', label: 'Custom' },
     ],
     read: (configuration) => configuration.edge.inwardFeather?.kind ?? 'off',
     write: (configuration, value) => {
@@ -145,6 +146,7 @@ export const CONTROLS: readonly Control[] = [
     id: 'inward-feather-width',
     label: 'Inward feather width',
     hint: 'Distance from the edge.',
+    isAdvanced: true,
     minimum: 1,
     maximum: 32,
     step: 0.5,
@@ -162,6 +164,7 @@ export const CONTROLS: readonly Control[] = [
     id: 'guided-filter',
     label: 'Snap mask to photo edges',
     hint: 'Improves a coarse mask with a guided filter.',
+    isAdvanced: true,
     read: (configuration) => configuration.maskRefinement !== null,
     write: (configuration, value) => ({
       ...configuration,
@@ -208,7 +211,7 @@ export const CONTROLS: readonly Control[] = [
     isVisible: usesBlurFusion,
     options: [
       { value: 'automatic', label: 'Automatic' },
-      { value: 'pixels', label: 'Custom size' },
+      { value: 'pixels', label: 'Custom' },
     ],
     read: (configuration) => configuration.largeBlurSize.kind,
     write: (configuration, value) => ({

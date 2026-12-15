@@ -45,7 +45,7 @@ export function createSamplePicker(
     lesson.hidden = !sample;
     creditLine.hidden = !sample;
     if (sample) {
-      lesson.textContent = `${sample.title}: ${sample.lesson}`;
+      lesson.textContent = sample.lesson;
       credit.textContent = `${sample.credit.author}, ${sample.credit.license}`;
       credit.href = sample.credit.source;
     }
@@ -55,7 +55,7 @@ export function createSamplePicker(
   const root = element(
     'fieldset',
     { className: 'sample-picker' },
-    element('legend', {}, 'Samples'),
+    element('legend', { className: 'visually-hidden' }, 'Samples'),
     element('div', { className: 'sample-row' }, ...options),
     lesson,
     creditLine,

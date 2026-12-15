@@ -3,6 +3,7 @@ import type { MatteConfiguration } from 'mattekit';
 import { CONTROLS } from '../controls.js';
 import type { Control, SelectControl, SliderControl, SwitchControl } from '../controls.js';
 import { element } from '../element.js';
+import { createHelpTip } from './helpTip.js';
 
 interface ControlRow {
   readonly root: HTMLElement;
@@ -46,6 +47,11 @@ function createSlider(
     reset: (configuration) => control.write(configuration, control.read(MATTE_CONFIGURATION_PHOTO)),
     sync: (configuration) => {
       input.value = String(control.read(configuration));
+      const origin = Math.max(control.minimum, 0);
+      const fraction = (position: number): string =>
+        String((position - control.minimum) / (control.maximum - control.minimum));
+      input.style.setProperty('--fill-start', fraction(Math.min(origin, input.valueAsNumber)));
+      input.style.setProperty('--fill-end', fraction(Math.max(origin, input.valueAsNumber)));
       value.textContent = formatValue(control, control.read(configuration));
     },
   };
@@ -105,8 +111,8 @@ function createRow(control: Control, onInput: (edit: ConfigurationEdit) => void)
       parts = createSwitch(control, onInput);
       break;
   }
-  const hint = element('p', { className: 'control-hint', id: `${control.id}-hint` }, control.hint);
-  parts.input.setAttribute('aria-describedby', hint.id);
+  const help = createHelpTip(`${control.id}-hint`, control.label, control.hint);
+  parts.input.setAttribute('aria-describedby', help.tip.id);
 
   const reset = element('button', { type: 'button', className: 'control-reset' }, 'Reset');
   reset.setAttribute('aria-label', `Reset ${control.label}`);
@@ -119,6 +125,8 @@ function createRow(control: Control, onInput: (edit: ConfigurationEdit) => void)
     'div',
     { className: 'control-header' },
     element('label', { htmlFor: control.id }, control.label),
+    help.button,
+    help.tip,
     reset,
   );
   if (parts.value) {
@@ -129,7 +137,6 @@ function createRow(control: Control, onInput: (edit: ConfigurationEdit) => void)
     { className: `control control-${control.kind}` },
     header,
     parts.input,
-    hint,
   );
   return {
     root,
@@ -151,17 +158,26 @@ export function createControlPanel(
   const main = element('div', { className: 'controls' });
   const advanced = element('div', { className: 'controls' });
 
+  const resetAll = element('button', { type: 'button', className: 'control-reset' }, 'Reset all');
   const sync = (): void => {
     for (const row of rows) {
       row.sync(configuration);
     }
+    resetAll.hidden = CONTROLS.every(
+      (control) => control.read(configuration) === control.read(MATTE_CONFIGURATION_PHOTO),
+    );
   };
+  const apply = (edit: ConfigurationEdit): void => {
+    configuration = edit(configuration);
+    sync();
+    onChange(configuration);
+  };
+  resetAll.addEventListener('click', () => {
+    apply(() => MATTE_CONFIGURATION_PHOTO);
+    main.querySelector<HTMLElement>('select, input')?.focus();
+  });
   for (const control of CONTROLS) {
-    const row = createRow(control, (edit) => {
-      configuration = edit(configuration);
-      sync();
-      onChange(configuration);
-    });
+    const row = createRow(control, apply);
     rows.push(row);
     (control.isAdvanced ? advanced : main).append(row.root);
   }
@@ -170,8 +186,18 @@ export function createControlPanel(
   const root = element(
     'section',
     { className: 'control-panel' },
-    main,
-    element('details', {}, element('summary', {}, 'Advanced'), advanced),
+    element(
+      'div',
+      { className: 'panel-section' },
+      element('div', { className: 'panel-title' }, element('h2', {}, 'Edge refinement'), resetAll),
+      main,
+    ),
+    element(
+      'details',
+      { className: 'panel-section' },
+      element('summary', {}, element('h2', {}, 'Advanced refinement')),
+      advanced,
+    ),
   );
   root.setAttribute('aria-label', 'Refinement settings');
   return root;

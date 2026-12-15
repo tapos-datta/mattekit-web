@@ -1,15 +1,18 @@
 import { MATTEKIT_VERSION } from 'mattekit';
+import { createChoiceGroup } from './components/choiceGroup.js';
 import { createControlPanel } from './components/controlPanel.js';
 import { createDropZone } from './components/dropZone.js';
 import type { DropZone } from './components/dropZone.js';
 import { PreviewCanvas } from './components/previewCanvas.js';
-import type { PreviewLayer, PreviewReference } from './components/previewCanvas.js';
+import { createInspectorToggle } from './components/inspectorToggle.js';
 import { createSamplePicker } from './components/samplePicker.js';
 import type { SamplePicker } from './components/samplePicker.js';
 import { createUnavailableScreen } from './components/unavailableScreen.js';
+import { createWordmark } from './components/wordmark.js';
 import { element } from './element.js';
 import { describeFailure } from './failure.js';
 import type { Failure } from './failure.js';
+import { createIcon } from './icons.js';
 import { RefinementController } from './refinementController.js';
 import type { RefinementState } from './refinementController.js';
 import { SAMPLES, loadSampleFiles } from './samples.js';
@@ -17,26 +20,37 @@ import type { Sample } from './samples.js';
 
 const DOWNLOAD_URL_LIFETIME_MILLISECONDS = 60_000;
 
+const REPOSITORY_URL = 'https://github.com/tapos-datta/mattekit-web';
 const SWIFT_PACKAGE_URL = 'https://github.com/tapos-datta/MatteKit';
 
-function createHeader(): HTMLElement {
-  return element(
+const CHECKERBOARD_SWATCH = 'repeating-conic-gradient(#c8c8c8 0 25%, #ffffff 0 50%) 0 / 10px 10px';
+const COLOR_WHEEL_SWATCH = 'conic-gradient(#e66, #dd6, #6c6, #6cc, #66d, #d6c, #e66)';
+const DARK_BACKGROUND = '#20242b';
+const LIGHT_BACKGROUND = '#ffffff';
+
+function externalLink(text: string, href: string): HTMLElement {
+  return element('a', { href, target: '_blank', rel: 'noreferrer' }, text);
+}
+
+function createHeader(actions?: { leading: HTMLElement; trailing: HTMLElement }): HTMLElement {
+  const header = element(
     'header',
     { className: 'header' },
-    element('h1', {}, 'MatteKit Web'),
-    element('p', { className: 'summary' }, 'Your images stay in this browser.'),
-    element('p', { className: 'version' }, `mattekit v${MATTEKIT_VERSION}`),
+    createWordmark(),
+    element('p', { className: 'privacy' }, createIcon('lock'), 'Your images stay in this browser'),
     element(
-      'a',
-      {
-        className: 'package-link',
-        href: SWIFT_PACKAGE_URL,
-        target: '_blank',
-        rel: 'noreferrer',
-      },
-      'iOS and macOS SDK ↗',
+      'div',
+      { className: 'header-links' },
+      element('span', { title: 'Version of the library' }, `v${MATTEKIT_VERSION}`),
+      externalLink('GitHub', REPOSITORY_URL),
+      externalLink('iOS and macOS SDK', SWIFT_PACKAGE_URL),
     ),
   );
+  if (actions) {
+    header.prepend(actions.leading);
+    header.append(actions.trailing);
+  }
+  return header;
 }
 
 function downloadBlob(blob: Blob, fileName: string): void {
@@ -57,7 +71,7 @@ function preventFileNavigation(): void {
   }
 }
 
-function createEditor(): { root: HTMLElement; start: () => Promise<void> } {
+function createEditor(): { header: HTMLElement; root: HTMLElement; start: () => Promise<void> } {
   let controller: RefinementController | null = null;
   let samplePicker: SamplePicker | null = null;
   let dropZones: { photo: DropZone; mask: DropZone } | null = null;
@@ -66,22 +80,20 @@ function createEditor(): { root: HTMLElement; start: () => Promise<void> } {
   const recoveryButton = element('button', { type: 'button', hidden: true });
   const downloadButton = element(
     'button',
-    { type: 'button', className: 'primary', disabled: true },
+    {
+      type: 'button',
+      className: 'primary',
+      disabled: true,
+      title: 'Full size, with transparency',
+    },
+    createIcon('download'),
     'Download PNG',
   );
 
-  const splitSlider = element('input', {
-    type: 'range',
-    id: 'split',
-    min: '0',
-    max: '1',
-    step: '0.01',
-    value: '0.5',
+  const zoomLevel = element('span', { className: 'zoom-level' });
+  const preview = new PreviewCanvas((scale) => {
+    zoomLevel.textContent = scale === null ? '–' : `${Math.round(scale * 100)}%`;
   });
-  const preview = new PreviewCanvas((split) => {
-    splitSlider.value = String(split);
-  });
-  splitSlider.addEventListener('input', () => preview.setSplit(splitSlider.valueAsNumber));
 
   const showFailure = (failure: Failure): void => {
     status.textContent = failure.message;
@@ -108,6 +120,7 @@ function createEditor(): { root: HTMLElement; start: () => Promise<void> } {
     isRefining = state.kind === 'working';
     updateDownloadButton();
     preview.root.dataset['state'] = state.kind;
+    status.dataset['state'] = state.kind;
     delete status.dataset['tone'];
     const photoName = controller?.photoName ?? null;
     const maskName = controller?.maskName ?? null;
@@ -129,9 +142,14 @@ function createEditor(): { root: HTMLElement; start: () => Promise<void> } {
       case 'ready': {
         const { cutout, milliseconds } = state.refinement;
         preview.show(state.refinement);
-        status.textContent = `${cutout.width} × ${cutout.height} px, refined in ${Math.round(milliseconds)} ms.`;
+        const facts = [
+          'Ready',
+          `${cutout.width} × ${cutout.height} px`,
+          `refined in ${Math.round(milliseconds)} ms`,
+        ];
+        status.textContent = facts.join(' · ');
         if (state.warning) {
-          status.textContent += ` ${state.warning}`;
+          status.textContent += ` · ${state.warning}`;
           status.dataset['tone'] = 'warning';
         }
         break;
@@ -159,90 +177,121 @@ function createEditor(): { root: HTMLElement; start: () => Promise<void> } {
       });
   });
 
-  const layerSelect = element(
-    'select',
-    { id: 'layer' },
-    element('option', { value: 'cutout' }, 'MatteKit'),
-    element('option', { value: 'mask' }, 'Mask'),
-    element('option', { value: 'foreground' }, 'Foreground colors'),
-  );
-  layerSelect.addEventListener('change', () => {
-    const layer = layerSelect.value as PreviewLayer;
-    preview.setLayer(layer);
-    void controller?.setForegroundNeeded(layer === 'foreground');
+  const referenceChoice = createChoiceGroup({
+    name: 'reference',
+    label: 'Left side',
+    choices: [
+      { value: 'photo', label: 'Photo' },
+      { value: 'maskOnly', label: 'Mask only' },
+    ],
+    // Shows the effect of the library at once: the same cutout without and with clean edge colors.
+    selected: 'maskOnly',
+    onSelect: (reference) => preview.setReference(reference),
+  });
+  const layerChoice = createChoiceGroup({
+    name: 'layer',
+    label: 'Right side',
+    choices: [
+      { value: 'cutout', label: 'MatteKit' },
+      { value: 'mask', label: 'Mask' },
+      { value: 'foreground', label: 'Colors' },
+    ],
+    selected: 'cutout',
+    onSelect: (layer) => {
+      preview.setLayer(layer);
+      void controller?.setForegroundNeeded(layer === 'foreground');
+    },
   });
 
-  const referenceSelect = element(
-    'select',
-    { id: 'reference' },
-    element('option', { value: 'photo' }, 'Photo'),
-    element('option', { value: 'maskOnly' }, 'Mask only'),
-  );
-  referenceSelect.addEventListener('change', () => {
-    preview.setReference(referenceSelect.value as PreviewReference);
-  });
-
-  const backgroundColor = element('input', { type: 'color', id: 'color', value: '#2e7d32' });
-  backgroundColor.setAttribute('aria-label', 'Background color');
-  backgroundColor.hidden = true;
-  const backgroundSelect = element(
-    'select',
-    { id: 'background' },
-    element('option', { value: 'checkerboard' }, 'Checkerboard'),
-    element('option', { value: 'color' }, 'Solid color'),
-  );
-  const applyBackground = (): void => {
-    const usesColor = backgroundSelect.value === 'color';
-    backgroundColor.hidden = !usesColor;
-    preview.setBackground(
-      usesColor ? { kind: 'color', color: backgroundColor.value } : { kind: 'checkerboard' },
-    );
+  const customColor = element('input', { type: 'color', value: '#2e7d32', hidden: true });
+  customColor.setAttribute('aria-label', 'Background color');
+  const showCustomColor = (): void => {
+    preview.setBackground({ kind: 'color', color: customColor.value });
   };
-  backgroundSelect.addEventListener('change', applyBackground);
-  backgroundColor.addEventListener('input', applyBackground);
+  customColor.addEventListener('input', showCustomColor);
+  const backgroundChoice = createChoiceGroup({
+    name: 'background',
+    label: 'Background',
+    choices: [
+      { value: 'checkerboard', label: 'Checkerboard', swatch: CHECKERBOARD_SWATCH },
+      { value: 'dark', label: 'Dark', swatch: DARK_BACKGROUND },
+      { value: 'light', label: 'White', swatch: LIGHT_BACKGROUND },
+      { value: 'custom', label: 'Custom color', swatch: COLOR_WHEEL_SWATCH },
+    ],
+    selected: 'dark',
+    onSelect: (background) => {
+      customColor.hidden = background !== 'custom';
+      switch (background) {
+        case 'checkerboard':
+          preview.setBackground({ kind: 'checkerboard' });
+          break;
+        case 'dark':
+          preview.setBackground({ kind: 'color', color: DARK_BACKGROUND });
+          break;
+        case 'light':
+          preview.setBackground({ kind: 'color', color: LIGHT_BACKGROUND });
+          break;
+        case 'custom':
+          showCustomColor();
+          break;
+      }
+    },
+  });
 
-  const zoomButton = (text: string, label: string, action: () => void): HTMLButtonElement => {
-    const button = element('button', { type: 'button' }, text);
+  const zoomButton = (
+    content: Node | string,
+    label: string,
+    action: () => void,
+  ): HTMLButtonElement => {
+    const button = element('button', { type: 'button', title: label }, content);
     button.setAttribute('aria-label', label);
+    button.classList.toggle('icon-button', typeof content !== 'string');
     button.addEventListener('click', action);
     return button;
   };
   const toolbar = element(
     'div',
     { className: 'toolbar' },
-    element('label', { htmlFor: 'reference' }, 'Compare'),
-    referenceSelect,
-    element('label', { htmlFor: 'layer' }, 'with'),
-    layerSelect,
-    element('label', { htmlFor: 'background' }, 'Background'),
-    backgroundSelect,
-    backgroundColor,
-    element('label', { htmlFor: 'split' }, 'Split'),
-    splitSlider,
+    element('span', { className: 'toolbar-label' }, 'Compare'),
+    referenceChoice,
+    element('span', {}, 'with'),
+    layerChoice,
+    element('span', { className: 'toolbar-label is-separate' }, 'Background'),
+    backgroundChoice,
+    customColor,
     element(
       'div',
       { className: 'zoom-buttons' },
-      zoomButton('−', 'Zoom out', () => preview.zoomOut()),
+      zoomButton(createIcon('minus'), 'Zoom out', () => preview.zoomOut()),
+      zoomLevel,
+      zoomButton(createIcon('plus'), 'Zoom in', () => preview.zoomIn()),
       zoomButton('Fit', 'Fit to window', () => preview.fit()),
-      zoomButton('+', 'Zoom in', () => preview.zoomIn()),
+      zoomButton('1:1', 'Actual size', () => preview.showActualSize()),
     ),
   );
 
-  const sidebar = element('aside', { className: 'sidebar' });
+  const inspector = element('aside', { id: 'inspector', className: 'inspector' });
+  inspector.setAttribute('aria-label', 'Images and settings');
   const root = element(
     'main',
     { className: 'editor' },
-    sidebar,
+    inspector,
+    element('section', { className: 'preview' }, toolbar, preview.root),
     element(
-      'section',
-      { className: 'preview' },
-      toolbar,
-      preview.root,
-      element('footer', { className: 'footer' }, status, recoveryButton, downloadButton),
+      'footer',
+      { className: 'status-bar' },
+      status,
+      recoveryButton,
+      element('span', { className: 'status-place' }, 'Processed on this device'),
     ),
   );
+  const header = createHeader({
+    leading: createInspectorToggle(inspector),
+    trailing: downloadButton,
+  });
 
   return {
+    header,
     root,
     start: async () => {
       const started = await RefinementController.create({ onState: showState });
@@ -256,13 +305,13 @@ function createEditor(): { root: HTMLElement; start: () => Promise<void> } {
         photo: createDropZone({
           id: 'photo',
           label: 'Photo',
-          hint: 'Drop an image or click to choose',
+          hint: 'Drop or choose a file',
           onFile: (file) => void started.setPhoto(file),
         }),
         mask: createDropZone({
           id: 'mask',
           label: 'Mask',
-          hint: 'White or opaque marks the subject',
+          hint: 'White marks the subject',
           onFile: (file) => void started.setMask(file),
         }),
       };
@@ -270,8 +319,16 @@ function createEditor(): { root: HTMLElement; start: () => Promise<void> } {
         void started.showSample(sample.id, () => loadSampleFiles(sample));
       };
       samplePicker = createSamplePicker(SAMPLES, showSample);
-      sidebar.append(samplePicker.root);
-      sidebar.append(dropZones.photo.root, dropZones.mask.root, panel);
+      inspector.append(
+        element(
+          'section',
+          { className: 'panel-section' },
+          element('div', { className: 'panel-title' }, element('h2', {}, 'Assets')),
+          samplePicker.root,
+          element('div', { className: 'file-row' }, dropZones.photo.root, dropZones.mask.root),
+        ),
+        panel,
+      );
       showState({ kind: 'empty' });
       const [firstSample] = SAMPLES;
       if (firstSample) {
@@ -286,7 +343,7 @@ export async function mountApp(container: HTMLElement): Promise<void> {
   const editor = createEditor();
   try {
     await editor.start();
-    container.replaceChildren(createHeader(), editor.root);
+    container.replaceChildren(editor.header, editor.root);
   } catch (error) {
     const { message } = describeFailure(error, null);
     container.replaceChildren(createHeader(), createUnavailableScreen(message));
