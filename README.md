@@ -77,7 +77,21 @@ pnpm test:gpu      # Run only the GPU parity tests
 pnpm test:e2e      # Run all Playwright browser tests
 ```
 
+## Use the Library in Another Project
+
+```bash
+pnpm package       # Test, build, and write release/mattekit-<version>.tgz
+```
+
+Copy the file to the other project and install it, for example with `npm install ./vendor/mattekit-0.1.0.tgz`. The [library guide](packages/mattekit/README.md) describes the API. `pnpm package` installs the file in a temporary project and tests it there.
+
+For a new version, change `version` in `packages/mattekit/package.json` and `MATTEKIT_VERSION` in `src/index.ts`, and add an entry to the [changelog](packages/mattekit/CHANGELOG.md).
+
 ## Project Documentation
 
 - [GOAL.md](./GOAL.md): Project goal, MatteKit 0.4.0 parity requirements, and milestones.
 - [ENGINEERING_STANDARDS.md](./ENGINEERING_STANDARDS.md): Engineering and code quality standards.
+
+## License
+
+[MIT](LICENSE)

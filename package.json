@@ -13,6 +13,8 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "test:e2e": "playwright test",
+    "test:package": "node scripts/test-package.mjs",
+    "package": "pnpm typecheck && pnpm test && node scripts/pack.mjs && pnpm test:package",
     "test:gpu": "playwright test e2e/gpu-parity.spec.ts",
     "lint": "eslint .",
     "format": "prettier --write .",

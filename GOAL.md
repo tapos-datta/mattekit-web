@@ -4,10 +4,10 @@
 
 MatteKit Web is a local, in-browser TypeScript and GPU port of MatteKit 0.4.0. It performs edge refinement and foreground color decontamination for any segmentation mask directly in a web browser, with no server and no cloud uploads.
 
-It provides two deliverables in one workspace:
+The product is the library. The workspace has two parts:
 
-1. **`packages/mattekit`**: A zero-dependency TypeScript and WebGPU library that mirrors the MatteKit 0.4.0 public API and numerical behavior.
-2. **`apps/web`**: A local browser application for testing photo cutouts, tuning parameters, previewing live webcam or video streams, and exporting straight-alpha PNGs.
+1. **`packages/mattekit`**: The product. A zero-dependency TypeScript and WebGPU library that mirrors the MatteKit 0.4.0 public API and numerical behavior.
+2. **`apps/web`**: A demo that explains the library with sample photos, a comparison of the mask alone with the result, and all settings. It gets no editor features. A photo editor is a separate project that installs the library.
 
 ## 2. Core Functional Requirements (MatteKit 0.4.0 Parity)
 
@@ -39,7 +39,7 @@ Support the full MatteKit 0.4.0 configuration surface and presets (`MatteConfigu
 
 - Keep `packages/mattekit` zero-dependency so callers can pass any mask (`ImageBitmap`, `HTMLCanvasElement`, `OffscreenCanvas`, `ImageData`, or `VideoFrame`).
 - Define a `MaskProvider` interface with `mask(image)` and optional `recommendedConfiguration`.
-- Provide optional local browser adapters (outside the zero-dependency core) using ONNX Runtime Web, Transformers.js, or MediaPipe Image Segmenter so users can run one-click cutouts with no backend.
+- Segmentation models belong to the application that uses the library. It connects its model, for example with ONNX Runtime Web, Transformers.js, or MediaPipe, through a `MaskProvider`.
 
 ## 3. Technical Architecture and Constraints
 
@@ -90,7 +90,7 @@ Additional verification gates:
 
 1. **Workspace Scaffold**: TypeScript workspace (`packages/mattekit`, `apps/web`), Vite library build, Vitest + Playwright browser GPU test runner, and `MatteConfiguration` resolution logic.
 2. **Core Engine Parity (`refine`)**: WebGPU backend, texture pool, linear color pipeline, mask preparation, guided filter, morphology, inward feather, Blur-Fusion, pull-push fill, consistent colors, and edge tint, all passing CPU reference parity tests.
-3. **Local Photo Web App**: Drag-and-drop photo and mask upload, live parameter controls, split/checkerboard/solid-color background preview, foreground layer view, and straight-alpha PNG download.
-4. **Local `MaskProvider` Integration**: Optional in-browser segmentation adapter (ONNX Runtime Web / Transformers.js / MediaPipe) with local model caching for one-click cutouts.
-5. **Video and Webcam Support**: `VideoMatteSession` with temporal smoothing and zero-allocation frame loop, plus a live webcam/video tab in `apps/web`.
+3. **Demo App**: Sample photos, drag-and-drop photo and mask upload, live parameter controls, split/checkerboard/solid-color background preview, foreground layer view, and straight-alpha PNG download.
+4. **Library Package**: A versioned package file with correct types, a guide, a license, and a test in a separate project.
+5. **Video and Webcam Support**: `VideoMatteSession` with temporal smoothing and zero-allocation frame loop, plus a small live example in `apps/web`.
 6. **Optional WebGL2 Fallback**: Fallback backend for browsers without WebGPU support.

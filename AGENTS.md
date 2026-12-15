@@ -4,7 +4,8 @@ These rules apply to all work inside the `mattekit-web` repository. Also follow 
 
 ## Architecture and Dependencies
 
-- **Zero-dependency core:** Keep `packages/mattekit` free of runtime third-party dependencies. Use only standard Web APIs (WebGPU, Canvas/OffscreenCanvas, ImageBitmap, VideoFrame, WebCodecs). Put UI frameworks and optional ML segmentation runtimes (ONNX Runtime Web, Transformers.js, MediaPipe) in `apps/web` or separate optional adapter packages.
+- **Zero-dependency core:** Keep `packages/mattekit` free of runtime third-party dependencies. Use only standard Web APIs (WebGPU, Canvas/OffscreenCanvas, ImageBitmap, VideoFrame, WebCodecs). Put UI frameworks and optional ML segmentation runtimes (ONNX Runtime Web, Transformers.js, MediaPipe) in the application that uses the library, through `MaskProvider`.
+- **Library first:** The library is the product. `apps/web` is a demo that explains it. Do not add editor features to the demo.
 - **One pipeline per idea:** Photo (`MatteProcessor`) and video (`VideoMatteSession`) must share the same GPU engine, configuration resolution, and shader stages. Never duplicate algorithm code between photo and video paths.
 - **Backend boundary:** Keep WebGPU device, texture pool, and compute pass dispatch behind an internal GPU backend interface so a future WebGL2 backend can reuse the same pipeline orchestration.
 - **Local-first privacy:** Never upload user images, masks, or video frames to any external service. All refinement and optional segmentation must execute locally in the browser.

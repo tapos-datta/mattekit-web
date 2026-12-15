@@ -20,6 +20,15 @@ import type {
   RefineOptions,
 } from './types.js';
 
+declare global {
+  /**
+   * The public types name this WebGPU interface, but the DOM library of TypeScript does not have it yet. This
+   * empty declaration merges with the complete one of `@webgpu/types` when a project uses that package.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface GPUDevice {}
+}
+
 export interface MatteProcessorOptions {
   /** Optional externally managed WebGPU device. */
   readonly device?: GPUDevice;

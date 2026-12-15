@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import manifest from '../package.json' with { type: 'json' };
 import { MATTEKIT_VERSION, detectRuntimeCapabilities } from '../src/index.js';
 
 describe('mattekit package smoke test', () => {
   it('exports the package version', () => {
-    expect(MATTEKIT_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(MATTEKIT_VERSION).toBe(manifest.version);
   });
 
   it('detects runtime capabilities without throwing outside a browser', () => {
