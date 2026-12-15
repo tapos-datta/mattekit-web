@@ -102,6 +102,14 @@ test('starts with a sample and replaces it with the files of the user', async ({
   await expect(page.getByRole('status')).toContainText('149 × 97 px');
 });
 
+test('links to the Swift package', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'iOS and macOS SDK' })).toHaveAttribute(
+    'href',
+    'https://github.com/tapos-datta/MatteKit',
+  );
+});
+
 test('refines every sample, also with the keyboard', async ({ page }) => {
   await page.goto('/');
   const status = page.getByRole('status');

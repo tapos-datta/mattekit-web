@@ -113,6 +113,12 @@ input[type='range'] {
   font-size: 0.8125rem;
 }
 
+.package-link {
+  font-size: 0.8125rem;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
 .editor {
   flex: 1;
   display: grid;

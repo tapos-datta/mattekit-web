@@ -17,6 +17,8 @@ import type { Sample } from './samples.js';
 
 const DOWNLOAD_URL_LIFETIME_MILLISECONDS = 60_000;
 
+const SWIFT_PACKAGE_URL = 'https://github.com/tapos-datta/MatteKit';
+
 function createHeader(): HTMLElement {
   return element(
     'header',
@@ -24,6 +26,16 @@ function createHeader(): HTMLElement {
     element('h1', {}, 'MatteKit Web'),
     element('p', { className: 'summary' }, 'Your images stay in this browser.'),
     element('p', { className: 'version' }, `mattekit v${MATTEKIT_VERSION}`),
+    element(
+      'a',
+      {
+        className: 'package-link',
+        href: SWIFT_PACKAGE_URL,
+        target: '_blank',
+        rel: 'noreferrer',
+      },
+      'iOS and macOS SDK ↗',
+    ),
   );
 }
 

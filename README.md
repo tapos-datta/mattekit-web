@@ -1,6 +1,6 @@
 # MatteKit Web
 
-Local in-browser edge refinement and foreground color decontamination for segmentation masks.
+Local in-browser edge refinement and foreground color decontamination for segmentation masks. For iOS and macOS, use the Swift package [MatteKit](https://github.com/tapos-datta/MatteKit).
 
 ## Examples
 
