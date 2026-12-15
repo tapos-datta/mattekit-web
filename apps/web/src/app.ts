@@ -81,9 +81,16 @@ function createEditor(): { root: HTMLElement; start: () => Promise<void> } {
     }
   };
 
+  let isRefining = false;
+  let isExporting = false;
+  const updateDownloadButton = (): void => {
+    downloadButton.disabled = isRefining || isExporting || !controller?.canExport;
+  };
+
   const showState = (state: RefinementState): void => {
     recoveryButton.hidden = true;
-    downloadButton.disabled = state.kind === 'working' || !controller?.canExport;
+    isRefining = state.kind === 'working';
+    updateDownloadButton();
     preview.root.dataset['state'] = state.kind;
     delete status.dataset['tone'];
     const photoName = controller?.photoName ?? null;
@@ -123,14 +130,16 @@ function createEditor(): { root: HTMLElement; start: () => Promise<void> } {
     if (!active) {
       return;
     }
-    downloadButton.disabled = true;
-    active.exportPng().then(
-      (blob) => {
-        downloadBlob(blob, cutoutFileName(active.photoName));
-        downloadButton.disabled = false;
-      },
-      (error: unknown) => showFailure(describeFailure(error, null)),
-    );
+    isExporting = true;
+    updateDownloadButton();
+    active
+      .exportPng()
+      .then((blob) => downloadBlob(blob, cutoutFileName(active.photoName)))
+      .catch((error: unknown) => showFailure(describeFailure(error, null)))
+      .finally(() => {
+        isExporting = false;
+        updateDownloadButton();
+      });
   });
 
   const layerSelect = element(
@@ -143,9 +152,7 @@ function createEditor(): { root: HTMLElement; start: () => Promise<void> } {
   layerSelect.addEventListener('change', () => {
     const layer = layerSelect.value as PreviewLayer;
     preview.setLayer(layer);
-    if (layer === 'foreground' && !controller?.configuration.outputsForeground) {
-      void controller?.update({ outputsForeground: true });
-    }
+    void controller?.setForegroundNeeded(layer === 'foreground');
   });
 
   const backgroundColor = element('input', { type: 'color', id: 'color', value: '#2e7d32' });

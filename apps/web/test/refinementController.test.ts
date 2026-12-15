@@ -34,7 +34,12 @@ class FakeProcessor {
       const result = {
         dispose,
         toImageData: () => Promise.resolve({ width: 4, height: 2 }),
-        toForegroundImageData: () => Promise.resolve(null),
+        toForegroundImageData: () =>
+          Promise.resolve(
+            (configuration as MatteConfiguration).outputsForeground
+              ? { width: 4, height: 2 }
+              : null,
+          ),
         toPngBlob: () => Promise.resolve(new Blob(['png'])),
       };
       this.pending.push({
@@ -215,6 +220,51 @@ describe('RefinementController', () => {
     await controller.setSample(new File([], 'sample.jpg'), new File([], 'sample-mask.png'));
     expect(controller.photoName).toBe('portrait.jpg');
     expect(processors[0]?.pending).toHaveLength(1);
+  });
+
+  it('creates one processor when restart is requested twice, and applies later settings', async () => {
+    const { controller, processors, states } = await createLoadedController();
+    const first = processors[0] as FakeProcessor;
+    first.latest().fail(MatteError.deviceLost('reset'));
+    await vi.waitFor(() => expect(states.at(-1)?.kind).toBe('failed'));
+
+    void controller.restart();
+    void controller.restart();
+    void controller.update({ edgeTint: 0.9 });
+    await vi.waitFor(() => expect(processors[1]?.pending).toHaveLength(1));
+    expect(processors).toHaveLength(2);
+    expect(first.pending).toHaveLength(1);
+    expect(processors[1]?.latest().configuration.edgeTint).toBe(0.9);
+  });
+
+  it('lets a running refinement end before a restart disposes the processor', async () => {
+    const { controller, processors } = await createLoadedController();
+    const first = processors[0] as FakeProcessor;
+    void controller.restart();
+    await Promise.resolve();
+    expect(first.dispose).not.toHaveBeenCalled();
+    first.latest().finish();
+    await vi.waitFor(() => expect(processors[1]?.pending).toHaveLength(1));
+    expect(first.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('refines the foreground colors only while they are needed', async () => {
+    const { controller, processors, states } = await createLoadedController();
+    const processor = processors[0] as FakeProcessor;
+    processor.latest().finish();
+    await vi.waitFor(() => expect(states.at(-1)?.kind).toBe('ready'));
+
+    void controller.setForegroundNeeded(true);
+    expect(processor.latest().configuration.outputsForeground).toBe(true);
+    processor.latest().finish();
+    await vi.waitFor(() => expect(states.at(-1)?.kind).toBe('ready'));
+
+    await controller.setForegroundNeeded(false);
+    await controller.setForegroundNeeded(true);
+    await controller.setForegroundNeeded(false);
+    expect(processor.pending).toHaveLength(2);
+    void controller.update({ edgeTint: 0.9 });
+    expect(processor.latest().configuration.outputsForeground).toBe(false);
   });
 
   it('releases the result, the processor, and the files', async () => {

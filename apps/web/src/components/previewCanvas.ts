@@ -178,8 +178,11 @@ export class PreviewCanvas {
     const move = (moved: PointerEvent): void => {
       if (isSplitDrag) {
         const placement = this.placement();
-        this.setSplit((moved.offsetX - placement.x) / placement.width);
-        this.onSplitChange(this.split);
+        // The stage has no size while its layout is hidden or collapsed.
+        if (placement.width > 0) {
+          this.setSplit((moved.offsetX - placement.x) / placement.width);
+          this.onSplitChange(this.split);
+        }
       } else {
         this.pan(moved.movementX, moved.movementY);
       }

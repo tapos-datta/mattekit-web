@@ -45,7 +45,7 @@ function describeMatteError(error: MatteError, photo: ImageBitmap | null): Failu
       const longSide = photo ? Math.max(photo.width, photo.height) : 0;
       if (longSide > GUARANTEED_TEXTURE_SIDE) {
         return {
-          message: `This photo is larger than the GPU limit of ${GUARANTEED_TEXTURE_SIDE} pixels per side.`,
+          message: 'This photo has more pixels per side than this GPU supports.',
           recovery: { kind: 'reduceSize', scale: GUARANTEED_TEXTURE_SIDE / longSide },
         };
       }

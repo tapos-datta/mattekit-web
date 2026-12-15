@@ -129,6 +129,26 @@ test('changes the view, the background, and the settings', async ({ page }) => {
   await expect(page.getByLabel('Edge shift', { exact: true })).toHaveValue('0');
 });
 
+test('enables the download again after a failed export', async ({ page }) => {
+  await openWithImages(page);
+  await page.evaluate(() => {
+    const compress = window.CompressionStream;
+    window.CompressionStream = new Proxy(compress, {
+      construct: () => {
+        window.CompressionStream = compress;
+        throw new Error('Simulated encoder failure');
+      },
+    });
+  });
+  const button = page.getByRole('button', { name: 'Download PNG' });
+  await button.click();
+  await expect(page.getByRole('status')).toContainText('Simulated encoder failure');
+  await expect(button).toBeEnabled();
+  const download = page.waitForEvent('download');
+  await button.click();
+  await download;
+});
+
 test('explains a file that is not an image and keeps the finished cutout', async ({ page }) => {
   await openWithImages(page);
   await page

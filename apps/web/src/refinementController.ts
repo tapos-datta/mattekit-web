@@ -47,7 +47,9 @@ export class RefinementController {
   private result: MatteResult | null = null;
   private revision = 0;
   private abortController: AbortController | null = null;
+  private resultHasForeground = false;
   private activeLoop: Promise<void> | null = null;
+  private activeRestart: Promise<void> | null = null;
   private isDisposed = false;
 
   private constructor(
@@ -112,6 +114,20 @@ export class RefinementController {
     return this.refineLatest();
   }
 
+  /**
+   * Adds the foreground colors to later refinements, or leaves them out to save GPU memory. Refines at once
+   * only when the colors are needed and the finished cutout does not have them.
+   */
+  async setForegroundNeeded(isNeeded: boolean): Promise<void> {
+    this.currentConfiguration = createMatteConfiguration(
+      { outputsForeground: isNeeded },
+      this.currentConfiguration,
+    );
+    if (isNeeded && !(this.result && this.resultHasForeground)) {
+      await this.refineLatest();
+    }
+  }
+
   /** Continues with a smaller copy of the photo, after the user accepts it. */
   async reducePhoto(scale: number): Promise<void> {
     const photo = this.images.photo;
@@ -130,32 +146,30 @@ export class RefinementController {
   }
 
   /** Replaces the processor after the GPU device is lost. */
-  async restart(): Promise<void> {
-    this.abortController?.abort();
-    this.releaseResult();
-    this.processor.dispose();
-    try {
-      this.processor = await this.createProcessor();
-    } catch (error) {
-      this.fail(error);
-      return;
-    }
-    if (this.isDisposed) {
-      this.processor.dispose();
-      return;
-    }
-    await this.refineLatest();
+  restart(): Promise<void> {
+    this.activeRestart ??= this.replaceProcessor();
+    return this.activeRestart;
   }
 
   /** Encodes the latest cutout at full size, after any running refinement. */
   async exportPng(): Promise<Blob> {
-    while (this.activeLoop) {
-      await this.activeLoop;
+    for (;;) {
+      while (this.activeRestart ?? this.activeLoop) {
+        await (this.activeRestart ?? this.activeLoop);
+      }
+      const result = this.result;
+      if (!result) {
+        throw new Error('There is no finished cutout to export.');
+      }
+      try {
+        return await result.toPngBlob();
+      } catch (error) {
+        // A change during the export disposes the result. The export then continues with the new one.
+        if (result === this.result || this.isDisposed) {
+          throw error;
+        }
+      }
     }
-    if (!this.result) {
-      throw new Error('There is no finished cutout to export.');
-    }
-    return this.result.toPngBlob();
   }
 
   dispose(): void {
@@ -169,6 +183,31 @@ export class RefinementController {
     this.images.photo?.bitmap.close();
     this.images.mask?.bitmap.close();
     this.closeRetiredBitmaps();
+  }
+
+  private async replaceProcessor(): Promise<void> {
+    this.abortController?.abort();
+    this.onState({ kind: 'working' });
+    await this.activeLoop;
+    this.releaseResult();
+    this.processor.dispose();
+    try {
+      if (this.isDisposed) {
+        return;
+      }
+      const processor = await this.createProcessor();
+      this.processor = processor;
+      if (this.isDisposed) {
+        processor.dispose();
+        return;
+      }
+    } catch (error) {
+      this.fail(error);
+      return;
+    } finally {
+      this.activeRestart = null;
+    }
+    await this.refineLatest();
   }
 
   private async load(file: File, role: ImageRole): Promise<void> {
@@ -209,6 +248,10 @@ export class RefinementController {
   }
 
   private refineLatest(): Promise<void> {
+    if (this.activeRestart) {
+      // The restart ends with a refinement of the latest inputs.
+      return this.activeRestart;
+    }
     this.revision += 1;
     this.abortController?.abort();
     this.activeLoop ??= this.refineUntilCurrent();
@@ -251,6 +294,7 @@ export class RefinementController {
         return;
       }
       this.result = result;
+      this.resultHasForeground = foreground !== null;
       this.closeRetiredBitmaps();
       this.onState({
         kind: 'ready',
