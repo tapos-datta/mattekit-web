@@ -4,6 +4,8 @@ Local in-browser edge refinement and foreground color decontamination for segmen
 
 **[Open the live demo](https://tapos-datta.github.io/mattekit-web/)** in a browser with WebGPU. Your photos stay on your device.
 
+[![The demo: the same cutout without MatteKit on the left and with MatteKit on the right, on a dark background](docs/images/demo.jpg)](https://tapos-datta.github.io/mattekit-web/)
+
 ## Examples
 
 Each photo is cut out with the same mask twice and shown over a new plain color. "Mask only" is the photo multiplied by the mask, with its original edge colors. "Mask + MatteKit" is the output of this library with default settings. The close-ups are where the two differ most.
