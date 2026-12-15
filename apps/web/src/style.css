@@ -132,7 +132,9 @@ input[type='range'] {
 .drop-zone {
   position: relative;
   display: grid;
-  gap: 0.125rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.125rem 0.75rem;
   padding: 0.75rem 1rem;
   border: 1px dashed var(--muted);
   border-radius: 0.5rem;
@@ -143,6 +145,17 @@ input[type='range'] {
 .drop-zone.is-target {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.drop-zone-icon {
+  grid-row: span 2;
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .drop-zone-label {

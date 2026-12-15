@@ -1,6 +1,7 @@
 import { MATTEKIT_VERSION } from 'mattekit';
 import { createControlPanel } from './components/controlPanel.js';
 import { createDropZone } from './components/dropZone.js';
+import type { DropZone } from './components/dropZone.js';
 import { PreviewCanvas } from './components/previewCanvas.js';
 import type { PreviewLayer } from './components/previewCanvas.js';
 import { createUnavailableScreen } from './components/unavailableScreen.js';
@@ -9,6 +10,7 @@ import { describeFailure } from './failure.js';
 import type { Failure } from './failure.js';
 import { RefinementController } from './refinementController.js';
 import type { RefinementState } from './refinementController.js';
+import { loadSampleFiles } from './sampleImages.js';
 
 const DOWNLOAD_URL_LIFETIME_MILLISECONDS = 60_000;
 
@@ -42,6 +44,7 @@ function preventFileNavigation(): void {
 
 function createEditor(): { root: HTMLElement; start: () => Promise<void> } {
   let controller: RefinementController | null = null;
+  let dropZones: { photo: DropZone; mask: DropZone } | null = null;
   const status = element('p', { className: 'status' });
   status.setAttribute('role', 'status');
   const recoveryButton = element('button', { type: 'button', hidden: true });
@@ -83,9 +86,18 @@ function createEditor(): { root: HTMLElement; start: () => Promise<void> } {
     downloadButton.disabled = state.kind === 'working' || !controller?.canExport;
     preview.root.dataset['state'] = state.kind;
     delete status.dataset['tone'];
+    const photoName = controller?.photoName ?? null;
+    const maskName = controller?.maskName ?? null;
+    dropZones?.photo.showFileName(photoName);
+    dropZones?.mask.showFileName(maskName);
     switch (state.kind) {
       case 'empty':
-        status.textContent = 'Add a photo and its mask to start.';
+        preview.clear();
+        status.textContent = photoName
+          ? 'Add the mask of this photo.'
+          : maskName
+            ? 'Add the photo of this mask.'
+            : 'Add a photo and its mask to start.';
         break;
       case 'working':
         status.textContent = 'Refining…';
@@ -204,22 +216,28 @@ function createEditor(): { root: HTMLElement; start: () => Promise<void> } {
         const { outputsForeground } = started.configuration;
         void started.update({ ...configuration, outputsForeground });
       });
-      sidebar.append(
-        createDropZone({
+      dropZones = {
+        photo: createDropZone({
           id: 'photo',
           label: 'Photo',
           hint: 'Drop an image or click to choose',
           onFile: (file) => void started.setPhoto(file),
         }),
-        createDropZone({
+        mask: createDropZone({
           id: 'mask',
           label: 'Mask',
           hint: 'White or opaque marks the subject',
           onFile: (file) => void started.setMask(file),
         }),
-        panel,
-      );
+      };
+      sidebar.append(dropZones.photo.root, dropZones.mask.root, panel);
       showState({ kind: 'empty' });
+      loadSampleFiles()
+        .then(({ photo, mask }) => started.setSample(photo, mask))
+        .catch((error: unknown) => {
+          // The editor also works without the sample.
+          console.warn('The sample images could not be loaded.', error);
+        });
     },
   };
 }

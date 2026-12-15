@@ -89,6 +89,18 @@ test('refines an uploaded photo and downloads the same cutout as the Swift tool'
   expect(pageErrors).toEqual([]);
 });
 
+test('starts with the sample and replaces it with the files of the user', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText('1920 × 1280 px');
+  await expect(page.getByRole('button', { name: 'Download PNG' })).toBeEnabled();
+
+  await page.locator('#photo').setInputFiles(fixture('scene-149x97'));
+  await expect(page.getByRole('status')).toHaveText('Add the mask of this photo.');
+  await expect(page.getByRole('button', { name: 'Download PNG' })).toBeDisabled();
+  await page.locator('#mask').setInputFiles(fixture('mask-149x97'));
+  await expect(page.getByRole('status')).toContainText('149 × 97 px');
+});
+
 test('changes the view, the background, and the settings', async ({ page }) => {
   await openWithImages(page);
   await setSlider(page, 'split', 0);

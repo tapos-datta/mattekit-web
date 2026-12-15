@@ -191,6 +191,32 @@ describe('RefinementController', () => {
     expect(processors[0]?.dispose).toHaveBeenCalledOnce();
   });
 
+  it('drops the sample mask when the user adds a photo', async () => {
+    const processor = new FakeProcessor();
+    const states: RefinementState[] = [];
+    const controller = await RefinementController.create({
+      onState: (state) => states.push(state),
+      createProcessor: () => Promise.resolve(processor as RefinementProcessor),
+    });
+    void controller.setSample(new File([], 'sample.jpg'), new File([], 'sample-mask.png'));
+    await vi.waitFor(() => expect(processor.pending).toHaveLength(1));
+    processor.latest().finish();
+    await vi.waitFor(() => expect(states.at(-1)?.kind).toBe('ready'));
+
+    await controller.setPhoto(photoFile);
+    expect(states.at(-1)?.kind).toBe('empty');
+    expect(controller.photoName).toBe('portrait.jpg');
+    expect(controller.maskName).toBeNull();
+    expect(controller.canExport).toBe(false);
+  });
+
+  it('ignores the sample when the user already added a file', async () => {
+    const { controller, processors } = await createLoadedController();
+    await controller.setSample(new File([], 'sample.jpg'), new File([], 'sample-mask.png'));
+    expect(controller.photoName).toBe('portrait.jpg');
+    expect(processors[0]?.pending).toHaveLength(1);
+  });
+
   it('releases the result, the processor, and the files', async () => {
     const { controller, processors, states } = await createLoadedController();
     const refinement = processors[0]?.latest();

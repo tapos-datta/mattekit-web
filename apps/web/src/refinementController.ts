@@ -40,6 +40,7 @@ export class RefinementController {
     photo: null,
     mask: null,
   };
+  private hasSampleImages = false;
   private readonly latestLoad: Record<ImageRole, number> = { photo: 0, mask: 0 };
   /** Bitmaps that a running refinement may still read. */
   private readonly retiredBitmaps: ImageBitmap[] = [];
@@ -76,6 +77,26 @@ export class RefinementController {
 
   get photoName(): string | null {
     return this.images.photo?.name ?? null;
+  }
+
+  get maskName(): string | null {
+    return this.images.mask?.name ?? null;
+  }
+
+  /** Shows a first cutout. Files that the user chooses, also while the sample loads, take priority. */
+  async setSample(photoFile: File, maskFile: File): Promise<void> {
+    const [photo, mask] = await Promise.all([
+      loadImageFile(photoFile, 'photo'),
+      loadImageFile(maskFile, 'mask'),
+    ]);
+    if (this.latestLoad.photo > 0 || this.latestLoad.mask > 0 || this.isDisposed) {
+      photo.bitmap.close();
+      mask.bitmap.close();
+      return;
+    }
+    this.images = { photo, mask };
+    this.hasSampleImages = true;
+    await this.refineLatest();
   }
 
   setPhoto(file: File): Promise<void> {
@@ -161,6 +182,16 @@ export class RefinementController {
       }
       return;
     }
+    if (this.hasSampleImages && load === this.latestLoad[role]) {
+      // The sample photo and mask fit only each other, so a user file replaces both.
+      this.hasSampleImages = false;
+      const otherRole = role === 'photo' ? 'mask' : 'photo';
+      const other = this.images[otherRole];
+      if (other) {
+        this.retiredBitmaps.push(other.bitmap);
+        this.images[otherRole] = null;
+      }
+    }
     await this.replaceImage(role, load, image);
   }
 
@@ -196,6 +227,7 @@ export class RefinementController {
   private async refineOnce(): Promise<void> {
     const { photo, mask } = this.images;
     if (!photo || !mask) {
+      this.releaseResult();
       this.onState({ kind: 'empty' });
       return;
     }

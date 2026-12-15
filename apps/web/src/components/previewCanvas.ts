@@ -82,6 +82,12 @@ export class PreviewCanvas {
     this.requestDraw();
   }
 
+  clear(): void {
+    this.refinement = null;
+    this.layerCanvases.clear();
+    this.requestDraw();
+  }
+
   setLayer(layer: PreviewLayer): void {
     this.layer = layer;
     this.requestDraw();
