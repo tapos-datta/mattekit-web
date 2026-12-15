@@ -7,4 +7,4 @@ if (!root) {
   throw new Error('Root element #app was not found.');
 }
 
-mountApp(root);
+void mountApp(root);

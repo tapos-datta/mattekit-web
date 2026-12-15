@@ -39,6 +39,8 @@ pnpm --filter mattekit build
 pnpm dev
 ```
 
+Open the printed address in a browser with WebGPU. Drop a photo and its mask, change the settings, and download the cutout as a PNG. A photo that needs more than 4 GB of GPU memory is refined at a reduced size only after you accept it.
+
 ## Build, Typecheck, and Lint
 
 ```bash
@@ -53,7 +55,8 @@ pnpm format        # Format files with Prettier
 
 ```bash
 pnpm test          # Run Vitest unit tests in all packages
-pnpm test:e2e      # Run Playwright browser end-to-end tests
+pnpm test:gpu      # Run only the GPU parity tests
+pnpm test:e2e      # Run all Playwright browser tests
 ```
 
 ## Project Documentation

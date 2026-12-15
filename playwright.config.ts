@@ -1,5 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// Headless Chromium uses a software WebGPU adapter unless it gets the system graphics driver.
+const chromiumArguments = ['--enable-unsafe-webgpu'];
+if (process.platform === 'darwin') {
+  chromiumArguments.push('--enable-gpu', '--use-angle=metal');
+}
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -16,7 +22,7 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         launchOptions: {
-          args: ['--enable-unsafe-webgpu'],
+          args: chromiumArguments,
         },
       },
     },

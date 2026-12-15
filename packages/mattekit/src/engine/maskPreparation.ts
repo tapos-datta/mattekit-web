@@ -126,10 +126,10 @@ export class MaskPreparation {
     recorder.morphology(mask, maximum, HARD_STEP_WINDOW, 'max', borrow);
     recorder.gaussianBlur(mask, smoothed, INWARD_FEATHER_ANTIALIAS_SIGMA, borrow);
 
-    const statistics = borrow(mask.width, mask.height, 'rgba32float');
+    const statistics = borrow(mask.width, mask.height, 'rg32float');
     recorder.dispatch('hardStepStatistics', [mask], [statistics], mask.width, mask.height);
 
-    const meanStatistics = borrow(1, 1, 'rgba32float');
+    const meanStatistics = borrow(1, 1, 'rg32float');
     recorder.reduce2D(statistics, meanStatistics, 'mean', borrow);
 
     recorder.dispatch(

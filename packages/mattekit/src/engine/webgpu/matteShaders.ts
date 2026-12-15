@@ -89,7 +89,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
   hardStepStatistics: /* wgsl */ `
 @group(0) @binding(0) var maskTex: texture_2d<f32>;
-@group(0) @binding(1) var statisticsTex: texture_storage_2d<rgba32float, write>;
+@group(0) @binding(1) var statisticsTex: texture_storage_2d<rg32float, write>;
 
 @compute @workgroup_size(16, 16)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {

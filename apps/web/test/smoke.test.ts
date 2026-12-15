@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MATTEKIT_VERSION } from 'mattekit';
-import { getCapabilityEntries } from '../src/app.js';
+import { getCapabilityEntries } from '../src/components/unavailableScreen.js';
 
 describe('@mattekit/web smoke test', () => {
   it('resolves the workspace mattekit package', () => {

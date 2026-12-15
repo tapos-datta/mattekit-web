@@ -4,8 +4,10 @@ import {
   MatteError,
   MatteProcessor,
   createMatteConfiguration,
+  estimateRefinementBytes,
 } from '../../src/index.js';
-import type { MaskProvider } from '../../src/index.js';
+import type { MaskProvider, MatteConfigurationInput } from '../../src/index.js';
+import type { GpuPixelFormat } from '../../src/engine/backend.js';
 import { MaskPreparation } from '../../src/engine/maskPreparation.js';
 import { MatteEngine } from '../../src/engine/matteEngine.js';
 import { WebGpuBackend } from '../../src/engine/webgpu/webGpuBackend.js';
@@ -32,6 +34,12 @@ import type {
   RgbaColor,
   SyntheticScene,
 } from '../support/syntheticScenes.js';
+import {
+  flipRows,
+  fromWorkingColors,
+  fromWorkingPixels,
+  toWorkingColors,
+} from '../support/workingSpace.js';
 
 const LUMINANCE: RgbColor = [0.2289746, 0.6917385, 0.0792869];
 
@@ -230,6 +238,8 @@ async function runParityForScene(
   );
   const quantizedLinear = decodeStraightImageDataToLinearRgb(imageData);
   const quantizedAlpha = decodeMaskImageData(maskData);
+  const workingColors = toWorkingColors(quantizedLinear, width);
+  const workingAlpha = flipRows(quantizedAlpha, width);
 
   // 1. Blur-Fusion (full scale)
   const bfResult = await processor.refine(
@@ -243,7 +253,10 @@ async function runParityForScene(
     }),
   );
   const bfActual = decodePremulImageDataToLinear(await bfResult.toImageData());
-  const bfExpected = referenceBlurFusion(quantizedLinear, quantizedAlpha, width, height, 11, 5);
+  const bfExpected = fromWorkingPixels(
+    referenceBlurFusion(workingColors, workingAlpha, width, height, 11, 5),
+    width,
+  );
   const blurFusionSoftMae = alphaWeightedMaeOnSoftPixels(bfActual, bfExpected);
   const blurFusionMaxErr = maxPixelErrorRgba(bfActual, bfExpected);
   bfResult.dispose();
@@ -258,7 +271,10 @@ async function runParityForScene(
     }),
   );
   const ccTrueActual = decodePremulImageDataToLinear(await ccTrueResult.toImageData());
-  const ccTrueExpected = referenceConsistentColors(quantizedLinear, quantizedAlpha, width, height, true);
+  const ccTrueExpected = fromWorkingPixels(
+    referenceConsistentColors(workingColors, workingAlpha, width, height, true),
+    width,
+  );
   const consistentTrueMaxErr = maxPixelErrorRgba(ccTrueActual, ccTrueExpected);
   ccTrueResult.dispose();
 
@@ -271,7 +287,10 @@ async function runParityForScene(
     }),
   );
   const ccFalseActual = decodePremulImageDataToLinear(await ccFalseResult.toImageData());
-  const ccFalseExpected = referenceConsistentColors(quantizedLinear, quantizedAlpha, width, height, false);
+  const ccFalseExpected = fromWorkingPixels(
+    referenceConsistentColors(workingColors, workingAlpha, width, height, false),
+    width,
+  );
   const consistentFalseMaxErr = maxPixelErrorRgba(ccFalseActual, ccFalseExpected);
   ccFalseResult.dispose();
 
@@ -306,7 +325,18 @@ async function runParityForScene(
     throw new Error('Expected foreground ImageData for edge tint.');
   }
   const etActualRgb = decodeStraightImageDataToLinearRgb(etFgData);
-  const etExpectedRgb = referenceEdgeTint(etBaseRgb, quantizedLinear, quantizedAlpha, width, height, 0.5, 2);
+  const etExpectedRgb = fromWorkingColors(
+    referenceEdgeTint(
+      toWorkingColors(etBaseRgb, width),
+      workingColors,
+      workingAlpha,
+      width,
+      height,
+      0.5,
+      2,
+    ),
+    width,
+  );
   const edgeTintMaxErr = maxPixelErrorRgb(etActualRgb, etExpectedRgb);
   etResult.dispose();
 
@@ -320,7 +350,10 @@ async function runParityForScene(
     }),
   );
   const gfActualMask = decodeMaskImageData(await gfResult.toMaskImageData());
-  const gfExpectedMask = referenceGuidedFilter(quantizedLinear, quantizedAlpha, width, height, 3, 0.0001);
+  const gfExpectedMask = flipRows(
+    referenceGuidedFilter(workingColors, workingAlpha, width, height, 3, 0.0001),
+    width,
+  );
   const guidedFilterMaxErr = maxPixelErrorScalar(gfActualMask, gfExpectedMask);
   gfResult.dispose();
 
@@ -363,6 +396,88 @@ async function runParityForScene(
   };
 }
 
+/** Compares the photo preset with the output of the Swift MatteKit 0.4.0 command-line tool. */
+async function compareWithSwiftGolden(
+  processor: MatteProcessor,
+  size: string,
+): Promise<{ maximumColorError: number; maximumAlphaError: number }> {
+  const load = async (name: string): Promise<ImageData> => {
+    const url = new URL(`../fixtures/${name}-${size}.png`, import.meta.url).href;
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`Failed to fetch ${name}-${size}.png: ${response.status}`);
+    }
+    const bitmap = await createImageBitmap(await response.blob());
+    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+    if (!context) {
+      throw new Error('Failed to create a 2D context.');
+    }
+    context.drawImage(bitmap, 0, 0);
+    const pixels = context.getImageData(0, 0, bitmap.width, bitmap.height);
+    bitmap.close();
+    return pixels;
+  };
+  const goldenCutout = await load('swift-golden');
+  const goldenForeground = await load('swift-foreground');
+  const result = await processor.refine(await load('scene'), await load('mask'), {
+    outputsForeground: true,
+  });
+  const cutout = await result.toImageData();
+  const foreground = await result.toForegroundImageData();
+  result.dispose();
+  if (!foreground) {
+    throw new Error('Missing foreground');
+  }
+
+  // The foreground layer is opaque, so the 2D canvas that decodes it does not round its colors.
+  let maximumColorError = 0.0;
+  let maximumAlphaError = 0.0;
+  for (let i = 0; i < cutout.data.length; i += 4) {
+    maximumAlphaError = Math.max(
+      maximumAlphaError,
+      Math.abs((goldenCutout.data[i + 3] ?? 0) - (cutout.data[i + 3] ?? 0)) / 255.0,
+    );
+    for (let channel = 0; channel < 3; channel += 1) {
+      maximumColorError = Math.max(
+        maximumColorError,
+        Math.abs(
+          srgbByteToLinear(goldenForeground.data[i + channel] ?? 0) -
+            srgbByteToLinear(foreground.data[i + channel] ?? 0),
+        ),
+      );
+    }
+  }
+  return { maximumColorError, maximumAlphaError };
+}
+
+/** Refines a photo above 16.8 megapixels, where 16 bytes per pixel exceed the default WebGPU buffer limit. */
+async function runLargePhotoTest(): Promise<{ size: number[]; alphaError: number }> {
+  const width = 5120;
+  const height = 3328;
+  const canvas = new OffscreenCanvas(width, height);
+  const context = canvas.getContext('2d');
+  const mask = new OffscreenCanvas(64, 64);
+  const maskContext = mask.getContext('2d');
+  if (!context || !maskContext) {
+    throw new Error('Failed to create a 2D context.');
+  }
+  context.fillStyle = 'rgb(180, 90, 40)';
+  context.fillRect(0, 0, width, height);
+  maskContext.fillStyle = 'rgb(128, 128, 128)';
+  maskContext.fillRect(0, 0, 64, 64);
+
+  const processor = await MatteProcessor.create({ maxMemoryBytes: null });
+  const result = await processor.refine(canvas, mask, { edgeTint: 0.0 });
+  const output = await result.toImageData();
+  result.dispose();
+  processor.dispose();
+  let alphaError = 0;
+  for (let i = 3; i < output.data.length; i += 4) {
+    alphaError = Math.max(alphaError, Math.abs((output.data[i] ?? 0) - 128));
+  }
+  return { size: [output.width, output.height], alphaError };
+}
+
 async function runAllParityTests(): Promise<Record<string, unknown>> {
   if (typeof navigator === 'undefined' || !navigator.gpu) {
     throw new Error('navigator.gpu is unavailable in this browser context.');
@@ -400,7 +515,7 @@ async function runAllParityTests(): Promise<Record<string, unknown>> {
   const inwardBorrow = (
     w: number,
     h: number,
-    f: 'rgba16float' | 'r32float' | 'rgba32float' | 'rgba8unorm',
+    f: GpuPixelFormat,
   ) => {
     const t = directBackend.checkOutTexture(w, h, f);
     inwardBorrowed.push(t);
@@ -834,52 +949,57 @@ async function runAllParityTests(): Promise<Record<string, unknown>> {
   }
   danglingRes.dispose();
 
-  // Swift MatteKit 0.4.0 CLI golden comparison (8-bit sRGB on 64x64 scene)
-  const goldenUrl = new URL('../fixtures/swift-golden-64x64.png', import.meta.url).href;
-  const goldenResponse = await fetch(goldenUrl);
-  if (!goldenResponse.ok) {
-    throw new Error(`Failed to fetch Swift golden PNG: ${goldenResponse.status}`);
-  }
-  const goldenBitmap = await createImageBitmap(await goldenResponse.blob());
-  const goldenCanvas = new OffscreenCanvas(goldenBitmap.width, goldenBitmap.height);
-  const goldenCtx = goldenCanvas.getContext('2d');
-  if (!goldenCtx) {
-    throw new Error('Failed to create 2D context for Swift golden PNG.');
-  }
-  goldenCtx.drawImage(goldenBitmap, 0, 0);
-  goldenBitmap.close();
-  const goldenData = goldenCtx.getImageData(0, 0, 64, 64).data;
+  const goldenEven = await compareWithSwiftGolden(processor, '64x64');
+  const goldenOdd = await compareWithSwiftGolden(processor, '149x97');
 
-  const webGoldenRes = await processor.refine(imageData, maskData, MATTE_CONFIGURATION_PHOTO);
-  const webGoldenStraight = await webGoldenRes.toImageData();
-  webGoldenRes.dispose();
-  let swiftGoldenAlphaWeightedErr = 0.0;
-  let swiftGoldenWeight = 0.0;
-  let swiftGoldenAlphaMaxDiff = 0.0;
-  for (let i = 0; i < goldenData.length; i += 4) {
-    const gA = (goldenData[i + 3] ?? 0) / 255.0;
-    const wA = (webGoldenStraight.data[i + 3] ?? 0) / 255.0;
-    swiftGoldenAlphaMaxDiff = Math.max(swiftGoldenAlphaMaxDiff, Math.abs(gA - wA));
-    if (gA > 0.05) {
-      // Compare premultiplied linear values so 2D canvas un-premultiply quantization does not distort low-alpha pixels.
-      const dr = Math.abs(
-        srgbByteToLinear(goldenData[i] ?? 0) * gA -
-          srgbByteToLinear(webGoldenStraight.data[i] ?? 0) * wA,
-      );
-      const dg = Math.abs(
-        srgbByteToLinear(goldenData[i + 1] ?? 0) * gA -
-          srgbByteToLinear(webGoldenStraight.data[i + 1] ?? 0) * wA,
-      );
-      const db = Math.abs(
-        srgbByteToLinear(goldenData[i + 2] ?? 0) * gA -
-          srgbByteToLinear(webGoldenStraight.data[i + 2] ?? 0) * wA,
-      );
-      swiftGoldenAlphaWeightedErr += (dr + dg + db) / 3.0;
-      swiftGoldenWeight += gA;
+  // The memory estimate must cover the real textures and stay close to them.
+  const estimateRatios: Record<string, number> = {};
+  const memoryCases: Record<string, MatteConfigurationInput> = {
+    photo: {},
+    blurFusion: { colorEstimation: { kind: 'blurFusion' } },
+    reducedBlurFusion: { colorEstimation: { kind: 'blurFusion' }, largePassScale: 0.5 },
+    allMaskStages: {
+      maskRefinement: { kind: 'guidedFilter', radius: null, epsilon: 0.0001 },
+      edge: { shift: -1.5, feather: 2.0, inwardFeather: { kind: 'automatic' } },
+      outputsForeground: true,
+    },
+  };
+  const memoryWidth = 1800;
+  const memoryHeight = 1200;
+  const memoryImage = new ImageData(memoryWidth, memoryHeight);
+  const memoryMask = new ImageData(
+    new Uint8ClampedArray(memoryWidth * memoryHeight * 4).fill(255),
+    memoryWidth,
+    memoryHeight,
+  );
+  for (const [name, input] of Object.entries(memoryCases)) {
+    const configuration = createMatteConfiguration(input);
+    (await processor.refine(memoryImage, memoryMask, configuration)).dispose();
+    const resultBytesPerPixel = configuration.outputsForeground ? 28 : 20;
+    const usedBytes =
+      processor.pooledTextureBytes + memoryWidth * memoryHeight * resultBytesPerPixel;
+    estimateRatios[name] =
+      estimateRefinementBytes(memoryWidth, memoryHeight, configuration) / usedBytes;
+  }
+  processor.purgeCaches();
+
+  // A default device limits buffers to 256 MB, so a texture above that must fail before any GPU work.
+  const defaultDevice = await adapter.requestDevice();
+  const limitedProcessor = await MatteProcessor.create({ device: defaultDevice });
+  let oversizedCode: string | null = null;
+  const oversized = new OffscreenCanvas(8192, 8192);
+  oversized.getContext('2d');
+  if (8192 * 8192 * 8 > defaultDevice.limits.maxBufferSize) {
+    try {
+      await limitedProcessor.refine(oversized, flat128Mask);
+    } catch (error) {
+      oversizedCode = error instanceof MatteError ? error.code : String(error);
     }
   }
-  const swiftGoldenMae =
-    swiftGoldenWeight > 0.0 ? swiftGoldenAlphaWeightedErr / swiftGoldenWeight : 0.0;
+  const afterOversized = await limitedProcessor.refine(imageData, maskData);
+  afterOversized.dispose();
+  limitedProcessor.dispose();
+  defaultDevice.destroy();
 
   processor.dispose();
 
@@ -888,8 +1008,11 @@ async function runAllParityTests(): Promise<Record<string, unknown>> {
     oddParity,
     inwardFeatherMaxErr,
     temporalMaxErr,
-    swiftGoldenMae,
-    swiftGoldenAlphaMaxDiff,
+    adapterName: `${adapter.info.vendor} ${adapter.info.architecture}`,
+    goldenEven,
+    goldenOdd,
+    estimateRatios,
+    oversizedCode,
     greenExcessOff,
     greenExcessHalf,
     greenExcessFull,
@@ -926,7 +1049,9 @@ async function runAllParityTests(): Promise<Record<string, unknown>> {
 declare global {
   interface Window {
     __runMattekitGpuParity?: () => Promise<Record<string, unknown>>;
+    __runMattekitLargePhoto?: typeof runLargePhotoTest;
   }
 }
 
 window.__runMattekitGpuParity = runAllParityTests;
+window.__runMattekitLargePhoto = runLargePhotoTest;

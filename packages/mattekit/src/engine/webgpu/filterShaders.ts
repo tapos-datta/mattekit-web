@@ -135,8 +135,15 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 `;
 }
 
-/** Generates an explicit bilinear scaling WGSL shader (avoids float32-filterable hardware dependency). */
-export function createBilinearScaleWgsl(format: GpuPixelFormat): string {
+/**
+ * Generates an explicit bilinear scaling WGSL shader (avoids float32-filterable hardware dependency).
+ * `flipsRows` also reverses the row order of the destination.
+ */
+export function createBilinearScaleWgsl(
+  format: GpuPixelFormat,
+  options: { readonly flipsRows: boolean } = { flipsRows: false },
+): string {
+  const destinationRow = options.flipsRows ? 'destDims.y - 1u - id.y' : 'id.y';
   return /* wgsl */ `
 @group(0) @binding(0) var sourceTex: texture_2d<f32>;
 @group(0) @binding(1) var destTex: texture_storage_2d<${format}, write>;
@@ -169,7 +176,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     textureLoad(sourceTex, high, 0),
     weight.x
   );
-  textureStore(destTex, vec2<i32>(id.xy), mix(top, bottom, weight.y));
+  textureStore(destTex, vec2<u32>(id.x, ${destinationRow}), mix(top, bottom, weight.y));
 }
 `;
 }

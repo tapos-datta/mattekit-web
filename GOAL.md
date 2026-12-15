@@ -57,7 +57,7 @@ mattekit-web/
 
 - **Primary backend:** WebGPU with WGSL compute shaders stored as inline TypeScript strings.
 - **Backend abstraction:** Isolate GPU buffer, texture, and pass dispatch behind a small internal backend interface so a WebGL2 fallback can be added without duplicating pipeline logic.
-- **Color space and precision:** Perform all math in linear light on `rgba16float` textures (and `r32float` / `rgba32float` where guided-filter statistics require 32-bit precision). Convert sRGB/Display P3 input to linear on ingest and back on output.
+- **Color space and precision:** Perform all math in linear light on `rgba16float` textures (and `r32float` / `rgba32float` where guided-filter statistics require 32-bit precision). Convert sRGB/Display P3 input to linear Display P3 on ingest and back to sRGB on output, and process rows from the bottom up, as MatteKit does.
 - **One pipeline:** Photo and video share the same engine stages and configuration resolution.
 
 ### Local-First and Privacy

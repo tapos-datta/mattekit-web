@@ -12,9 +12,9 @@ import type {
   TextureBorrower,
 } from '../backend.js';
 import {
-  EXPORT_LINEAR_TO_SRGB_WGSL,
-  EXPORT_MASK_TO_GRAY_RGBA_WGSL,
-  INGEST_IMAGE_SRGB_TO_LINEAR_WGSL,
+  EXPORT_IMAGE_WGSL,
+  EXPORT_MASK_WGSL,
+  INGEST_IMAGE_WGSL,
 } from './colorShaders.js';
 import {
   createBilinearScaleWgsl,
@@ -66,6 +66,7 @@ class WebGpuCommandRecorder implements GpuCommandRecorder {
   readonly encoder: GPUCommandEncoder;
   readonly transientTextures: GPUTexture[] = [];
   readonly uniformBytes: Uint8Array;
+  private readonly intermediates = new Map<string, GpuTextureHandle>();
   private nextUniformSlot = 0;
   private readonly backend: WebGpuBackend;
 
@@ -160,6 +161,25 @@ class WebGpuCommandRecorder implements GpuCommandRecorder {
     pass.end();
   }
 
+  /**
+   * Texture between the two passes of a separable filter. Passes of one command buffer run in order,
+   * so all filters of the same size and format can share one texture.
+   */
+  private borrowIntermediate(
+    destination: GpuTextureHandle,
+    borrow: TextureBorrower,
+  ): GpuTextureHandle {
+    const { width, height, format } = destination;
+    const key = `${width}x${height}:${format}`;
+    const existing = this.intermediates.get(key);
+    if (existing) {
+      return existing;
+    }
+    const intermediate = borrow(width, height, format);
+    this.intermediates.set(key, intermediate);
+    return intermediate;
+  }
+
   boxBlur(
     source: GpuTextureHandle,
     destination: GpuTextureHandle,
@@ -169,7 +189,7 @@ class WebGpuCommandRecorder implements GpuCommandRecorder {
   ): void {
     const radius = Math.floor(kernelSize / 2);
     const clampFlag = borderMode === 'clamp' ? 1.0 : 0.0;
-    const intermediate = borrow(destination.width, destination.height, destination.format);
+    const intermediate = this.borrowIntermediate(destination, borrow);
     const pipeline = this.backend.getFilterPipeline('boxBlur', destination.format);
     const wgX = Math.ceil(destination.width / 16);
     const wgY = Math.ceil(destination.height / 16);
@@ -198,7 +218,7 @@ class WebGpuCommandRecorder implements GpuCommandRecorder {
     borrow: TextureBorrower,
   ): void {
     const radius = Math.max(1, Math.ceil(4.0 * sigma));
-    const intermediate = borrow(destination.width, destination.height, destination.format);
+    const intermediate = this.borrowIntermediate(destination, borrow);
     const pipeline = this.backend.getFilterPipeline('gaussianBlur', destination.format);
     const wgX = Math.ceil(destination.width / 16);
     const wgY = Math.ceil(destination.height / 16);
@@ -229,7 +249,7 @@ class WebGpuCommandRecorder implements GpuCommandRecorder {
   ): void {
     const radius = Math.floor(kernelSize / 2);
     const isMaxFlag = operation === 'max' ? 1.0 : 0.0;
-    const intermediate = borrow(destination.width, destination.height, destination.format);
+    const intermediate = this.borrowIntermediate(destination, borrow);
     const pipeline = this.backend.getFilterPipeline('morphology', destination.format);
     const wgX = Math.ceil(destination.width / 16);
     const wgY = Math.ceil(destination.height / 16);
@@ -310,6 +330,7 @@ type FilterKind =
 export class WebGpuBackend implements GpuBackend {
   readonly device: GPUDevice;
   readonly maximumTextureSide: number;
+  readonly maximumTextureBytes: number;
   readonly uniformSlab: GPUBuffer;
   private readonly ownsDevice: boolean;
   private readonly pool: TexturePool;
@@ -324,6 +345,7 @@ export class WebGpuBackend implements GpuBackend {
     this.device = device;
     this.ownsDevice = ownsDevice;
     this.maximumTextureSide = device.limits.maxTextureDimension2D;
+    this.maximumTextureBytes = device.limits.maxBufferSize;
     this.pool = new TexturePool((width, height, format) =>
       this.allocateTexture(width, height, format, false, 'pooled'),
     );
@@ -352,7 +374,11 @@ export class WebGpuBackend implements GpuBackend {
       if (!adapter) {
         throw MatteError.webgpuUnavailable('No compatible WebGPU adapter was found.');
       }
-      device = await adapter.requestDevice();
+      // Chromium clears a new texture through one buffer. With the default 256 MB buffer limit, a large
+      // photo loses the device instead of failing with an error.
+      device = await adapter.requestDevice({
+        requiredLimits: { maxBufferSize: adapter.limits.maxBufferSize },
+      });
       ownsDevice = true;
     }
 
@@ -546,13 +572,14 @@ export class WebGpuBackend implements GpuBackend {
     });
     webRecorder.transientTextures.push(uploaded.gpuTexture);
     const linear = borrow(uploaded.width, uploaded.height, 'rgba16float');
-    const pipeline = this.getPipelineByKey('__ingestLinear');
+    const pipeline = this.getPipelineByKey('__ingestImage');
     webRecorder.dispatchCustom(
       pipeline,
       [uploaded],
       [linear],
       Math.ceil(uploaded.width / 16),
       Math.ceil(uploaded.height / 16),
+      new Float32Array([colorSpace === 'srgb' ? 1.0 : 0.0, 0.0, 0.0, 0.0]),
     );
     return linear;
   }
@@ -572,7 +599,13 @@ export class WebGpuBackend implements GpuBackend {
     });
     webRecorder.transientTextures.push(uploaded.gpuTexture);
     const rendered = borrow(targetWidth, targetHeight, 'rgba16float');
-    webRecorder.bilinearScale(uploaded, rendered);
+    webRecorder.dispatchCustom(
+      this.getPipelineByKey('__ingestMask'),
+      [uploaded],
+      [rendered],
+      Math.ceil(targetWidth / 16),
+      Math.ceil(targetHeight / 16),
+    );
     return rendered;
   }
 
@@ -630,7 +663,7 @@ export class WebGpuBackend implements GpuBackend {
       'transient',
     );
     const recorder = this.beginCommands() as WebGpuCommandRecorder;
-    const pipeline = this.getPipelineByKey('__exportSrgb');
+    const pipeline = this.getPipelineByKey('__exportImage');
     recorder.dispatchCustom(
       pipeline,
       [texture],
@@ -640,7 +673,7 @@ export class WebGpuBackend implements GpuBackend {
       new Float32Array([
         alphaFormat === 'premultiplied' ? 1.0 : 0.0,
         sourceIsPremultiplied ? 1.0 : 0.0,
-        0.0,
+        colorSpace === 'srgb' ? 1.0 : 0.0,
         0.0,
       ]),
     );
@@ -741,9 +774,10 @@ export class WebGpuBackend implements GpuBackend {
 
   private async prewarmPipelines(): Promise<void> {
     const entries: Array<[string, string]> = [
-      ['__ingestLinear', INGEST_IMAGE_SRGB_TO_LINEAR_WGSL],
-      ['__exportSrgb', EXPORT_LINEAR_TO_SRGB_WGSL],
-      ['__exportMask', EXPORT_MASK_TO_GRAY_RGBA_WGSL],
+      ['__ingestImage', INGEST_IMAGE_WGSL],
+      ['__ingestMask', createBilinearScaleWgsl('rgba16float', { flipsRows: true })],
+      ['__exportImage', EXPORT_IMAGE_WGSL],
+      ['__exportMask', EXPORT_MASK_WGSL],
       ...Object.entries(MATTE_SHADERS),
       ['__filter:boxBlur:rgba16float', createBoxBlurWgsl('rgba16float')],
       ['__filter:boxBlur:r32float', createBoxBlurWgsl('r32float')],
@@ -754,8 +788,8 @@ export class WebGpuBackend implements GpuBackend {
       ['__filter:bilinearScale:r32float', createBilinearScaleWgsl('r32float')],
       ['__filter:reduceRow:rgba16float', createReduceRowWgsl('rgba16float')],
       ['__filter:reduceColumn:rgba16float', createReduceColumnWgsl('rgba16float')],
-      ['__filter:reduceRow:rgba32float', createReduceRowWgsl('rgba32float')],
-      ['__filter:reduceColumn:rgba32float', createReduceColumnWgsl('rgba32float')],
+      ['__filter:reduceRow:rg32float', createReduceRowWgsl('rg32float')],
+      ['__filter:reduceColumn:rg32float', createReduceColumnWgsl('rg32float')],
     ];
 
     this.device.pushErrorScope('out-of-memory');

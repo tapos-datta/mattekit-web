@@ -155,3 +155,40 @@ export function encodeMaskToAlphaRgba(
   }
   return bytes;
 }
+
+const PATCH_COLORS: readonly RgbColor[] = [
+  [0.85, 0.02, 0.03],
+  [0.03, 0.7, 0.05],
+  [0.04, 0.06, 0.8],
+  [0.8, 0.65, 0.02],
+  [0.02, 0.55, 0.6],
+  [0.6, 0.03, 0.5],
+  [0.3, 0.3, 0.3],
+];
+
+/**
+ * The subject with strands, with saturated color patches in the subject and the background. Many edge pixels
+ * are near the limits of the color tests, so a wrong color space or row order gives a visible difference.
+ */
+export function createPatchworkScene(width: number, height: number): SyntheticScene {
+  const { alpha } = createSubjectWithStrands(width, height, 'greenScreen');
+  const foreground: RgbColor[] = [];
+  const background: RgbColor[] = [];
+  const composite: RgbColor[] = [];
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const patch = Math.floor(x / 11) * 3 + Math.floor(y / 9) * 5;
+      const fg = PATCH_COLORS[patch % PATCH_COLORS.length] ?? [0.0, 0.0, 0.0];
+      const bg = PATCH_COLORS[(patch * 2 + 3) % PATCH_COLORS.length] ?? [0.0, 0.0, 0.0];
+      const a = alpha[y * width + x] ?? 0.0;
+      foreground.push(fg);
+      background.push(bg);
+      composite.push([
+        a * fg[0] + (1.0 - a) * bg[0],
+        a * fg[1] + (1.0 - a) * bg[1],
+        a * fg[2] + (1.0 - a) * bg[2],
+      ]);
+    }
+  }
+  return { width, height, foreground, background, alpha, composite };
+}

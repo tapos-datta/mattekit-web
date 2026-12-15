@@ -19,13 +19,21 @@ interface AllocationStats {
   total: number;
 }
 
+interface GoldenComparison {
+  maximumColorError: number;
+  maximumAlphaError: number;
+}
+
 interface ParityReport {
   evenParity: SceneParity;
   oddParity: SceneParity;
   inwardFeatherMaxErr: number;
   temporalMaxErr: number;
-  swiftGoldenMae: number;
-  swiftGoldenAlphaMaxDiff: number;
+  adapterName: string;
+  goldenEven: GoldenComparison;
+  goldenOdd: GoldenComparison;
+  estimateRatios: Record<string, number>;
+  oversizedCode: string | null;
   greenExcessOff: number;
   greenExcessHalf: number;
   greenExcessFull: number;
@@ -83,6 +91,7 @@ test('passes MatteKit 0.4.0 max-pixel parity, behavior tests, memory guard, P3, 
     return runner();
   })) as ParityReport;
 
+  console.log(`WebGPU adapter: ${report.adapterName}`);
   expect(pageErrors).toEqual([]);
   expect(consoleErrors).toEqual([]);
 
@@ -99,8 +108,15 @@ test('passes MatteKit 0.4.0 max-pixel parity, behavior tests, memory guard, P3, 
   }
   expect(report.inwardFeatherMaxErr).toBeLessThan(0.01);
   expect(report.temporalMaxErr).toBeLessThan(0.005);
-  expect(report.swiftGoldenMae).toBeLessThan(0.015);
-  expect(report.swiftGoldenAlphaMaxDiff).toBeLessThan(0.01);
+  for (const golden of [report.goldenEven, report.goldenOdd]) {
+    expect(golden.maximumColorError).toBeLessThan(0.01);
+    expect(golden.maximumAlphaError).toBeLessThan(0.01);
+  }
+  for (const ratio of Object.values(report.estimateRatios)) {
+    expect(ratio).toBeGreaterThanOrEqual(1.0);
+    expect(ratio).toBeLessThan(1.1);
+  }
+  expect(report.oversizedCode).toBe('insufficientMemory');
 
   // Swift behavior tests
   expect(report.greenExcessOff).toBeGreaterThan(0.015);
@@ -147,4 +163,13 @@ test('passes MatteKit 0.4.0 max-pixel parity, behavior tests, memory guard, P3, 
   expect(report.completionOrder).toEqual([-2, 1, 3]);
   expect(report.disposedProcessorCode).toBe('disposed');
   expect(report.disposedResultCode).toBe('disposed');
+});
+
+test('refines a photo above the default WebGPU buffer limit', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4174/gpu-harness.html');
+  await page.waitForFunction(() => typeof window.__runMattekitLargePhoto === 'function');
+  const report = await page.evaluate(() => window.__runMattekitLargePhoto?.());
+
+  expect(report?.size).toEqual([5120, 3328]);
+  expect(report?.alphaError).toBeLessThanOrEqual(1);
 });

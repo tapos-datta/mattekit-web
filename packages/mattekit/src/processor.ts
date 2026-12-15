@@ -1,5 +1,6 @@
 import { MATTE_CONFIGURATION_PHOTO, createMatteConfiguration } from './configuration.js';
 import type { MatteConfiguration, MatteConfigurationInput } from './configuration.js';
+import { bytesPerPixel } from './engine/backend.js';
 import type { GpuBackend } from './engine/backend.js';
 import { MatteEngine } from './engine/matteEngine.js';
 import { DEFAULT_MAX_MEMORY_BYTES, estimateRefinementBytes } from './engine/memoryEstimate.js';
@@ -22,7 +23,7 @@ import type {
 export interface MatteProcessorOptions {
   /** Optional externally managed WebGPU device. */
   readonly device?: GPUDevice;
-  /** Maximum GPU memory budget in bytes for one refinement (default 512 MB). Set `null` to disable the guard. */
+  /** Maximum GPU memory budget in bytes for one refinement (default 4 GB). Set `null` to disable the guard. */
   readonly maxMemoryBytes?: number | null;
 }
 
@@ -130,6 +131,13 @@ export class MatteProcessor {
       this.engine.backend.assertReady();
       if (options?.signal?.aborted) {
         throw createAbortError();
+      }
+
+      // `rgba16float` and `rg32float` are the largest full-size formats of the pipeline.
+      const largestTextureBytes = imageDims.width * imageDims.height * bytesPerPixel('rgba16float');
+      const maximumTextureBytes = this.engine.backend.maximumTextureBytes;
+      if (largestTextureBytes > maximumTextureBytes) {
+        throw MatteError.insufficientMemory(largestTextureBytes, maximumTextureBytes);
       }
 
       if (this.maxMemoryBytes !== null) {

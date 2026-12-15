@@ -2,7 +2,8 @@ import type { AlphaFormat } from '../configuration.js';
 import type { GpuAllocationStats, MatteColorSpace, MatteImageInput } from '../types.js';
 
 /** GPU texture pixel formats used across the refinement pipeline. */
-export type GpuPixelFormat = 'rgba16float' | 'r32float' | 'rgba32float' | 'rgba8unorm';
+export type GpuPixelFormat =
+  'rgba16float' | 'r32float' | 'rg32float' | 'rgba32float' | 'rgba8unorm';
 
 /** Opaque handle to a GPU texture owned either by the pool or by a result/session. */
 export interface GpuTextureHandle {
@@ -70,6 +71,8 @@ export interface GpuCommandRecorder {
 /** Internal GPU backend boundary isolating WebGPU specifics from MatteKit pipeline orchestration. */
 export interface GpuBackend {
   readonly maximumTextureSide: number;
+  /** Largest texture in bytes that the device can initialize, because implementations stage it in one buffer. */
+  readonly maximumTextureBytes: number;
   readonly textureAllocationCount: number;
   readonly pooledTextureBytes: number;
   readonly allocationStats: GpuAllocationStats;
@@ -81,6 +84,7 @@ export interface GpuBackend {
   checkInTextures(textures: readonly GpuTextureHandle[]): void;
   createStandaloneTexture(width: number, height: number, format: GpuPixelFormat): GpuTextureHandle;
 
+  /** Uploads `input` as linear Display P3 with the bottom row first. Result readback restores both. */
   uploadLinearImage(
     input: MatteImageInput,
     colorSpace: MatteColorSpace,
@@ -88,6 +92,7 @@ export interface GpuBackend {
     borrow: TextureBorrower,
   ): Promise<GpuTextureHandle>;
 
+  /** Uploads the stored mask values at the target size, with the bottom row first. */
   uploadRawMask(
     input: MatteImageInput,
     targetWidth: number,
@@ -119,6 +124,7 @@ export function bytesPerPixel(format: GpuPixelFormat): number {
     case 'r32float':
       return 4;
     case 'rgba16float':
+    case 'rg32float':
       return 8;
     case 'rgba32float':
       return 16;

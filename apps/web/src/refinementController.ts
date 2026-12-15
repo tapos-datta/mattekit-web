@@ -1,0 +1,257 @@
+import { MATTE_CONFIGURATION_PHOTO, MatteProcessor, createMatteConfiguration } from 'mattekit';
+import type { MatteConfiguration, MatteConfigurationInput, MatteResult } from 'mattekit';
+import { describeFailure } from './failure.js';
+import type { Failure } from './failure.js';
+import { haveSameAspectRatio, loadImageFile, resizeBitmap } from './imageLoader.js';
+import type { ImageRole, LoadedImage } from './imageLoader.js';
+
+/** Pixels of one finished refinement, ready to draw. */
+export interface Refinement {
+  readonly photo: ImageBitmap;
+  readonly cutout: ImageData;
+  /** Decontaminated colors, or `null` while the configuration does not ask for them. */
+  readonly foreground: ImageData | null;
+  readonly milliseconds: number;
+}
+
+export type RefinementState =
+  | { readonly kind: 'empty' }
+  | { readonly kind: 'working' }
+  | { readonly kind: 'ready'; readonly refinement: Refinement; readonly warning: string | null }
+  | { readonly kind: 'failed'; readonly failure: Failure };
+
+export type RefinementProcessor = Pick<MatteProcessor, 'refine' | 'dispose'>;
+
+export interface RefinementControllerOptions {
+  readonly onState: (state: RefinementState) => void;
+  readonly createProcessor?: () => Promise<RefinementProcessor>;
+}
+
+/**
+ * Owns the loaded files, the settings, and the GPU processor. Every change starts one refinement with the
+ * latest inputs. A change during a refinement cancels it, so fast slider moves never build a queue.
+ */
+export class RefinementController {
+  private readonly onState: (state: RefinementState) => void;
+  private readonly createProcessor: () => Promise<RefinementProcessor>;
+  private processor: RefinementProcessor;
+  private currentConfiguration: MatteConfiguration = MATTE_CONFIGURATION_PHOTO;
+  private images: { photo: LoadedImage | null; mask: LoadedImage | null } = {
+    photo: null,
+    mask: null,
+  };
+  private readonly latestLoad: Record<ImageRole, number> = { photo: 0, mask: 0 };
+  /** Bitmaps that a running refinement may still read. */
+  private readonly retiredBitmaps: ImageBitmap[] = [];
+  private result: MatteResult | null = null;
+  private revision = 0;
+  private abortController: AbortController | null = null;
+  private activeLoop: Promise<void> | null = null;
+  private isDisposed = false;
+
+  private constructor(
+    options: RefinementControllerOptions,
+    createProcessor: () => Promise<RefinementProcessor>,
+    processor: RefinementProcessor,
+  ) {
+    this.onState = options.onState;
+    this.createProcessor = createProcessor;
+    this.processor = processor;
+  }
+
+  /** Rejects with a `webgpuUnavailable` error when the browser has no usable GPU adapter. */
+  static async create(options: RefinementControllerOptions): Promise<RefinementController> {
+    const createProcessor = options.createProcessor ?? (() => MatteProcessor.create());
+    return new RefinementController(options, createProcessor, await createProcessor());
+  }
+
+  get configuration(): MatteConfiguration {
+    return this.currentConfiguration;
+  }
+
+  /** A failed file does not discard the finished cutout, so it can still be exported. */
+  get canExport(): boolean {
+    return this.result !== null;
+  }
+
+  get photoName(): string | null {
+    return this.images.photo?.name ?? null;
+  }
+
+  setPhoto(file: File): Promise<void> {
+    return this.load(file, 'photo');
+  }
+
+  setMask(file: File): Promise<void> {
+    return this.load(file, 'mask');
+  }
+
+  update(input: MatteConfigurationInput): Promise<void> {
+    this.currentConfiguration = createMatteConfiguration(input, this.currentConfiguration);
+    return this.refineLatest();
+  }
+
+  /** Continues with a smaller copy of the photo, after the user accepts it. */
+  async reducePhoto(scale: number): Promise<void> {
+    const photo = this.images.photo;
+    if (!photo) {
+      return;
+    }
+    const load = ++this.latestLoad.photo;
+    let bitmap: ImageBitmap;
+    try {
+      bitmap = await resizeBitmap(photo.bitmap, scale);
+    } catch (error) {
+      this.fail(error);
+      return;
+    }
+    await this.replaceImage('photo', load, { name: photo.name, bitmap });
+  }
+
+  /** Replaces the processor after the GPU device is lost. */
+  async restart(): Promise<void> {
+    this.abortController?.abort();
+    this.releaseResult();
+    this.processor.dispose();
+    try {
+      this.processor = await this.createProcessor();
+    } catch (error) {
+      this.fail(error);
+      return;
+    }
+    if (this.isDisposed) {
+      this.processor.dispose();
+      return;
+    }
+    await this.refineLatest();
+  }
+
+  /** Encodes the latest cutout at full size, after any running refinement. */
+  async exportPng(): Promise<Blob> {
+    while (this.activeLoop) {
+      await this.activeLoop;
+    }
+    if (!this.result) {
+      throw new Error('There is no finished cutout to export.');
+    }
+    return this.result.toPngBlob();
+  }
+
+  dispose(): void {
+    if (this.isDisposed) {
+      return;
+    }
+    this.isDisposed = true;
+    this.abortController?.abort();
+    this.releaseResult();
+    this.processor.dispose();
+    this.images.photo?.bitmap.close();
+    this.images.mask?.bitmap.close();
+    this.closeRetiredBitmaps();
+  }
+
+  private async load(file: File, role: ImageRole): Promise<void> {
+    const load = ++this.latestLoad[role];
+    let image: LoadedImage;
+    try {
+      image = await loadImageFile(file, role);
+    } catch (error) {
+      if (load === this.latestLoad[role]) {
+        this.fail(error);
+      }
+      return;
+    }
+    await this.replaceImage(role, load, image);
+  }
+
+  private async replaceImage(role: ImageRole, load: number, image: LoadedImage): Promise<void> {
+    if (load !== this.latestLoad[role] || this.isDisposed) {
+      image.bitmap.close();
+      return;
+    }
+    const previous = this.images[role];
+    if (previous) {
+      this.retiredBitmaps.push(previous.bitmap);
+    }
+    this.images[role] = image;
+    await this.refineLatest();
+  }
+
+  private refineLatest(): Promise<void> {
+    this.revision += 1;
+    this.abortController?.abort();
+    this.activeLoop ??= this.refineUntilCurrent();
+    return this.activeLoop;
+  }
+
+  private async refineUntilCurrent(): Promise<void> {
+    let finishedRevision: number;
+    do {
+      finishedRevision = this.revision;
+      await this.refineOnce();
+    } while (finishedRevision !== this.revision && !this.isDisposed);
+    this.activeLoop = null;
+  }
+
+  private async refineOnce(): Promise<void> {
+    const { photo, mask } = this.images;
+    if (!photo || !mask) {
+      this.onState({ kind: 'empty' });
+      return;
+    }
+    const abortController = new AbortController();
+    const { signal } = abortController;
+    this.abortController = abortController;
+    this.onState({ kind: 'working' });
+    this.releaseResult();
+
+    let result: MatteResult | null = null;
+    try {
+      const start = performance.now();
+      result = await this.processor.refine(photo.bitmap, mask.bitmap, this.currentConfiguration, {
+        signal,
+      });
+      const cutout = await result.toImageData();
+      const foreground = await result.toForegroundImageData();
+      const milliseconds = performance.now() - start;
+      if (signal.aborted) {
+        result.dispose();
+        return;
+      }
+      this.result = result;
+      this.closeRetiredBitmaps();
+      this.onState({
+        kind: 'ready',
+        refinement: { photo: photo.bitmap, cutout, foreground, milliseconds },
+        warning: haveSameAspectRatio(photo.bitmap, mask.bitmap)
+          ? null
+          : 'The mask has a different aspect ratio from the photo, so its edges may not fit.',
+      });
+    } catch (error) {
+      result?.dispose();
+      if (!signal.aborted) {
+        this.fail(error);
+      }
+    }
+  }
+
+  private fail(error: unknown): void {
+    if (!this.isDisposed) {
+      this.onState({
+        kind: 'failed',
+        failure: describeFailure(error, this.images.photo?.bitmap ?? null),
+      });
+    }
+  }
+
+  private releaseResult(): void {
+    this.result?.dispose();
+    this.result = null;
+  }
+
+  private closeRetiredBitmaps(): void {
+    for (const bitmap of this.retiredBitmaps.splice(0)) {
+      bitmap.close();
+    }
+  }
+}
