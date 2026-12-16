@@ -33,18 +33,21 @@ function externalLink(text: string, href: string): HTMLElement {
 }
 
 function createHeader(actions?: { leading: HTMLElement; trailing: HTMLElement }): HTMLElement {
+  const links = element(
+    'nav',
+    { className: 'header-links' },
+    element('span', { title: 'Version of the library' }, `v${MATTEKIT_VERSION}`),
+    element('a', { href: '#overview' }, 'About'),
+    externalLink('GitHub', REPOSITORY_URL),
+    externalLink('iOS and macOS SDK', SWIFT_PACKAGE_URL),
+  );
+  links.setAttribute('aria-label', 'Project links');
   const header = element(
     'header',
     { className: 'header' },
     createWordmark(),
     element('p', { className: 'privacy' }, createIcon('lock'), 'Your images stay in this browser'),
-    element(
-      'div',
-      { className: 'header-links' },
-      element('span', { title: 'Version of the library' }, `v${MATTEKIT_VERSION}`),
-      externalLink('GitHub', REPOSITORY_URL),
-      externalLink('iOS and macOS SDK', SWIFT_PACKAGE_URL),
-    ),
+    links,
   );
   if (actions) {
     header.prepend(actions.leading);
