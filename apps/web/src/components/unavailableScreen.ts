@@ -38,5 +38,10 @@ export function createUnavailableScreen(message: string): HTMLElement {
         ),
       ),
     ),
+    element(
+      'p',
+      { className: 'unavailable-guide' },
+      element('a', { href: '#overview' }, 'Read the library overview and API guide below'),
+    ),
   );
 }

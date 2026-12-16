@@ -5,10 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#1e2024" />
-    <title>MatteKit Web — Edge Refinement &amp; Color Decontamination for Cutouts</title>
+    <meta name="robots" content="index, follow" />
+    <title>MatteKit Web — Browser-Based Image Matting &amp; Edge Refinement</title>
     <meta
       name="description"
-      content="Local in-browser WebGPU edge refinement and foreground color decontamination for segmentation masks. Removes background color spill from hair and fur with no uploads."
+      content="Refine image cutout edges and remove foreground color contamination in the browser with WebGPU. Zero-dependency TypeScript image matting library with no uploads."
     />
     <link rel="canonical" href="https://mattekit.dattavision.com/" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
@@ -16,11 +17,11 @@
     <meta property="og:site_name" content="MatteKit Web" />
     <meta
       property="og:title"
-      content="MatteKit Web — Edge Refinement &amp; Color Decontamination for Cutouts"
+      content="MatteKit Web — Browser-Based Image Matting &amp; Edge Refinement"
     />
     <meta
       property="og:description"
-      content="Clean edges for any cutout in your browser with WebGPU. Removes old background color from hair and fur locally, with zero uploads."
+      content="Refine image cutout edges and remove foreground color spill in your browser with WebGPU. Local-first TypeScript library with zero uploads."
     />
     <meta property="og:url" content="https://mattekit.dattavision.com/" />
     <meta property="og:image" content="https://mattekit.dattavision.com/og-image.jpg" />
@@ -33,11 +34,11 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:title"
-      content="MatteKit Web — Edge Refinement &amp; Color Decontamination for Cutouts"
+      content="MatteKit Web — Browser-Based Image Matting &amp; Edge Refinement"
     />
     <meta
       name="twitter:description"
-      content="Clean edges for any cutout in your browser with WebGPU. Removes old background color from hair and fur locally, with zero uploads."
+      content="Refine image cutout edges and remove foreground color spill in your browser with WebGPU. Local-first TypeScript library with zero uploads."
     />
     <meta name="twitter:image" content="https://mattekit.dattavision.com/og-image.jpg" />
     <meta
@@ -47,47 +48,249 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "MatteKit Web",
-        "url": "https://mattekit.dattavision.com/",
-        "applicationCategory": "MultimediaApplication",
-        "operatingSystem": "Any (WebGPU browser)",
-        "browserRequirements": "Requires a browser with WebGPU support",
-        "description": "Local in-browser WebGPU edge refinement and foreground color decontamination for segmentation masks. Removes background color spill from hair and fur with no server uploads.",
-        "license": "https://opensource.org/licenses/MIT",
-        "codeRepository": "https://github.com/tapos-datta/mattekit-web",
-        "author": {
-          "@type": "Person",
-          "name": "Tapos Datta",
-          "url": "https://dattavision.com"
-        },
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD"
-        }
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://mattekit.dattavision.com/#website",
+            "name": "MatteKit Web",
+            "url": "https://mattekit.dattavision.com/",
+            "inLanguage": "en",
+            "author": {
+              "@type": "Person",
+              "name": "Tapos Datta",
+              "url": "https://dattavision.com"
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://mattekit.dattavision.com/#webapp",
+            "name": "MatteKit Web",
+            "url": "https://mattekit.dattavision.com/",
+            "applicationCategory": "MultimediaApplication",
+            "operatingSystem": "Any (WebGPU browser)",
+            "browserRequirements": "Requires a browser with WebGPU support in a secure context (HTTPS or localhost)",
+            "softwareVersion": "0.1.0",
+            "isAccessibleForFree": true,
+            "image": "https://mattekit.dattavision.com/og-image.jpg",
+            "description": "Local in-browser WebGPU edge refinement and foreground color decontamination for segmentation masks. Removes background color spill from hair and fur with no server uploads.",
+            "license": "https://opensource.org/licenses/MIT",
+            "author": {
+              "@type": "Person",
+              "name": "Tapos Datta",
+              "url": "https://dattavision.com"
+            }
+          },
+          {
+            "@type": "SoftwareSourceCode",
+            "@id": "https://mattekit.dattavision.com/#library",
+            "name": "mattekit",
+            "description": "Zero-dependency TypeScript and WebGPU image matting, edge refinement, and foreground color decontamination library for browsers.",
+            "codeRepository": "https://github.com/tapos-datta/mattekit-web",
+            "programmingLanguage": ["TypeScript", "WGSL"],
+            "runtimePlatform": "WebGPU",
+            "version": "0.1.0",
+            "license": "https://opensource.org/licenses/MIT",
+            "author": {
+              "@type": "Person",
+              "name": "Tapos Datta",
+              "url": "https://dattavision.com"
+            }
+          }
+        ]
       }
     </script>
   </head>
   <body>
     <div id="app">
       <noscript>
-        <main style="max-width: 40rem; margin: 3rem auto; padding: 0 1.25rem; font-family: system-ui, sans-serif; color: #f4f6fa;">
-          <h1>MatteKit Web</h1>
+        <div class="noscript-banner">
           <p>
-            Local in-browser WebGPU edge refinement and foreground color decontamination for
-            segmentation masks. Removes background color spill from hair and fur on your device
-            with no server uploads.
+            <strong>MatteKit Web interactive demo:</strong> Enable JavaScript in a WebGPU-capable
+            browser to run local image matting in the workspace above.
           </p>
-          <p>Enable JavaScript in a WebGPU-capable browser to open the interactive demo.</p>
-          <p>
-            <a href="https://github.com/tapos-datta/mattekit-web" style="color: #9bc0ff;">GitHub repository</a>
-            &middot;
-            <a href="https://github.com/tapos-datta/MatteKit" style="color: #9bc0ff;">iOS and macOS Swift SDK</a>
-          </p>
-        </main>
+        </div>
       </noscript>
     </div>
+
+    <article id="overview" class="overview" aria-labelledby="overview-heading">
+      <section class="overview-hero">
+        <p class="overview-eyebrow">MatteKit Web · TypeScript &amp; WebGPU</p>
+        <h2 id="overview-heading">Refine the Edges. Preserve the Details.</h2>
+        <p class="overview-lead">
+          A browser-based image matting and foreground color decontamination library for cleaner
+          segmentation results. Everything runs locally on your GPU with zero server uploads.
+        </p>
+        <div class="overview-actions">
+          <a class="overview-button is-primary" href="#app">Try the Live Demo</a>
+          <a
+            class="overview-button"
+            href="https://github.com/tapos-datta/mattekit-web"
+            target="_blank"
+            rel="noreferrer"
+            >Explore on GitHub</a
+          >
+        </div>
+      </section>
+
+      <figure class="overview-figure">
+        <img
+          src="./og-image.jpg"
+          alt="Side-by-side cutout comparison: hair strands with a pale background halo on the left versus clean foreground colors after MatteKit edge decontamination on the right"
+          width="1200"
+          height="630"
+          loading="lazy"
+        />
+        <figcaption>
+          Same segmentation mask, composited over a dark background. Left: mask applied directly to
+          the original photo. Right: foreground colors decontaminated with MatteKit Web.
+        </figcaption>
+      </figure>
+
+      <section class="overview-section" aria-labelledby="problem-heading">
+        <h2 id="problem-heading">Why Segmentation Masks Leave Color Halos</h2>
+        <div class="overview-columns">
+          <div class="overview-card">
+            <h3>The edge contamination problem</h3>
+            <p>
+              A segmentation model predicts opacity (alpha), not pure subject color. At soft edges
+              such as hair, fur, and motion blur, each pixel is a physical blend of the subject and
+              the original background. Compositing that photo onto a new background carries the old
+              background color along as a bright or colored rim.
+            </p>
+          </div>
+          <div class="overview-card">
+            <h3>Foreground color decontamination</h3>
+            <p>
+              MatteKit estimates clean foreground colors in linear light and removes background
+              color spill from semi-transparent edge pixels. It also offers optional edge shift,
+              feathering, inward color feathering, and guided filtering to align coarse masks with
+              image edges.
+            </p>
+          </div>
+          <div class="overview-card">
+            <h3>Fits your existing segmentation workflow</h3>
+            <p>
+              MatteKit does not replace your segmentation model and ships no ML weights. Pass any
+              mask directly into <code>processor.refine(photo, mask)</code>, or connect ONNX Runtime
+              Web, Transformers.js, or MediaPipe through the <code>MaskProvider</code> interface.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="overview-section" aria-labelledby="features-heading">
+        <h2 id="features-heading">Technical Capabilities</h2>
+        <div class="overview-columns">
+          <div class="overview-card">
+            <h3>Linear-light GPU pipeline</h3>
+            <p>
+              Compute shaders execute in linear light on <code>rgba16float</code> textures with
+              high-precision guided-filter statistics. Supports both
+              <code>ConsistentColors</code> (default) and <code>BlurFusion</code> color estimation,
+              plus <code>EdgeTint</code>, pull-push hole filling, morphology, and feathering.
+            </p>
+          </div>
+          <div class="overview-card">
+            <h3>Zero-dependency TypeScript core</h3>
+            <p>
+              <code>packages/mattekit</code> has zero runtime dependencies and uses standard browser
+              APIs (WebGPU, Canvas, and OffscreenCanvas). Works on the main thread or in a Web
+              Worker, with serial FIFO execution and texture pooling.
+            </p>
+          </div>
+          <div class="overview-card">
+            <h3>Flexible browser inputs &amp; outputs</h3>
+            <p>
+              Accepts <code>ImageBitmap</code>, <code>HTMLImageElement</code>,
+              <code>HTMLCanvasElement</code>, <code>OffscreenCanvas</code>, <code>ImageData</code>,
+              and <code>VideoFrame</code>. Exports full-resolution straight-alpha PNG blobs or
+              <code>ImageData</code> in sRGB or Display P3.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="overview-section" aria-labelledby="quickstart-heading">
+        <h2 id="quickstart-heading">TypeScript Quick Start</h2>
+        <p class="overview-copy">
+          Create one <code>MatteProcessor</code>, reuse it across photos, and call
+          <code>dispose()</code> when finished to release pooled GPU textures. The package is not on
+          npm yet; the
+          <a
+            href="https://github.com/tapos-datta/mattekit-web#use-the-library-in-another-project"
+            target="_blank"
+            rel="noreferrer"
+            >README explains how to build and install it</a
+          >.
+        </p>
+        <pre class="overview-code"><code>import { MatteProcessor } from 'mattekit';
+
+const processor = await MatteProcessor.create();
+const result = await processor.refine(photo, mask, {
+  edgeTint: 0.5,
+  maskRefinement: { kind: 'guidedFilter', radius: null, epsilon: 0.0001 },
+});
+const pngBlob = await result.toPngBlob();
+
+result.dispose();
+processor.dispose();</code></pre>
+        <p class="overview-copy">
+          Full API documentation, configuration options, cancellation with
+          <code>AbortSignal</code>, and error codes are in the
+          <a
+            href="https://github.com/tapos-datta/mattekit-web/blob/main/packages/mattekit/README.md"
+            target="_blank"
+            rel="noreferrer"
+            >library guide on GitHub</a
+          >.
+        </p>
+      </section>
+
+      <section class="overview-section" aria-labelledby="compatibility-heading">
+        <h2 id="compatibility-heading">Browser Requirements, Privacy &amp; Limits</h2>
+        <div class="overview-columns">
+          <div class="overview-card">
+            <h3>Browser requirements</h3>
+            <p>
+              Requires WebGPU in a secure context (HTTPS or <code>localhost</code>). Currently
+              verified in Chromium on macOS; Safari, Firefox, and mobile browsers are not yet
+              formally tested. Importing the package on a server is safe and rejects on
+              <code>create()</code> with <code>webgpuUnavailable</code>.
+            </p>
+          </div>
+          <div class="overview-card">
+            <h3>Local-first privacy</h3>
+            <p>
+              All image decoding, GPU refinement, and PNG encoding happen inside your browser. No
+              photos, masks, or cutouts are uploaded to any external server.
+            </p>
+          </div>
+          <div class="overview-card">
+            <h3>Current limits</h3>
+            <p>
+              MatteKit refines edge colors rather than re-segmenting objects; background items
+              included in the input mask remain in the cutout. Strong motion blur can leave gray
+              segments at the edge. Video temporal smoothing is reserved for a future release.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <footer class="overview-footer">
+        <p>
+          MIT License · Built by
+          <a href="https://dattavision.com" target="_blank" rel="noreferrer">Tapos Datta</a> ·
+          <a href="https://github.com/tapos-datta/mattekit-web" target="_blank" rel="noreferrer"
+            >GitHub Repository</a
+          >
+          ·
+          <a href="https://github.com/tapos-datta/MatteKit" target="_blank" rel="noreferrer"
+            >MatteKit for iOS &amp; macOS (Swift)</a
+          >
+        </p>
+      </footer>
+    </article>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

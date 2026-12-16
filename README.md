@@ -24,14 +24,47 @@ MatteKit changes colors, not the mask. An object that the mask includes, such as
 
 The demo application contains these photos and two more. All photos are CC0; see the [credits](apps/web/src/assets/samples/CREDITS.md).
 
+## Quick Start
+
+```ts
+import { MatteProcessor } from 'mattekit';
+
+const processor = await MatteProcessor.create(); // create once, reuse across photos
+const result = await processor.refine(photo, mask);
+const png = await result.toPngBlob(); // full size, straight alpha
+
+result.dispose();
+processor.dispose();
+```
+
+`photo` and `mask` can be an `ImageBitmap`, `HTMLImageElement`, `HTMLCanvasElement`, `OffscreenCanvas`, `ImageData`, or `VideoFrame`. To connect a segmentation model (such as ONNX Runtime Web, Transformers.js, or MediaPipe), implement `MaskProvider` and call `processor.cutout(photo, provider)`. See the [library guide](packages/mattekit/README.md) for full API options, cancellation, and error handling.
+
+## Architecture and Pipeline
+
+`MatteEngine` runs all stages in linear light on `rgba16float` textures (with `r32float` / `rgba32float` for guided-filter statistics) behind an internal `GpuBackend` interface:
+
+1. **Upload and mask preparation:** Converts the photo to linear sRGB or Display P3, reads the mask as stored values (no sRGB transfer) using `maskChannel` (`automatic`, `red`, or `alpha`), and optionally applies a guided filter, morphology (`edge.shift`), feathering (`edge.feather`), or `inwardFeather`.
+2. **Foreground color decontamination:** Estimates clean subject colors at semi-transparent edge pixels using either `ConsistentColors` (default, using pull-push hole filling) or two-pass `BlurFusion`.
+3. **Edge tinting:** Optionally shifts edge hue toward nearby opaque subject pixels (`edgeTint`).
+4. **Output:** Produces a full-resolution cutout (`toPngBlob()`, `toImageData()`), final mask (`toMaskImageData()`), and optional unmasked clean foreground (`toForegroundImageData()`).
+
+All GPU textures are reused through a size-and-format pool, and each `MatteProcessor` executes refinements serially in FIFO order so peak GPU memory stays bounded.
+
+## Browser Compatibility and Privacy
+
+- **WebGPU required:** Runs in browsers with WebGPU in a secure context (`HTTPS` or `localhost`). Verified in Chromium on macOS; Safari, Firefox, and mobile browsers are not yet formally tested.
+- **Server-safe import:** Importing `mattekit` in SSR or Node is safe; `MatteProcessor.create()` rejects with `MatteError` (`code: 'webgpuUnavailable'`).
+- **Local-first privacy:** All image decoding, GPU refinement, and PNG encoding execute inside the browser. No user images or masks are uploaded.
+
 ## Workspace Layout
 
 ```text
 mattekit-web/
 ├── packages/
-│   └── mattekit/    # Zero-dependency TypeScript library for browsers (WebGPU, WebAssembly, Canvas)
+│   └── mattekit/    # Zero-dependency TypeScript library for browsers (WebGPU, Canvas)
 ├── apps/
-│   └── web/         # Local Vite + TypeScript web application
+│   └── web/         # Local Vite + TypeScript demo application
+├── docs/            # Technical notes and README comparison images
 └── e2e/             # Playwright browser end-to-end tests
 ```
 
@@ -83,6 +116,8 @@ pnpm test:e2e      # Run all Playwright browser tests
 
 ## Use the Library in Another Project
 
+`mattekit` is currently distributed as a private `.tgz` archive (`"private": true`) until the API stabilizes in downstream projects; public npm publishing is planned after that.
+
 ```bash
 pnpm package       # Test, build, and write release/mattekit-<version>.tgz
 ```
@@ -93,8 +128,16 @@ For a new version, change `version` in `packages/mattekit/package.json` and `MAT
 
 ## Project Documentation
 
+- [packages/mattekit/README.md](./packages/mattekit/README.md): Complete TypeScript API guide, configuration options, memory estimation, and error handling.
+- [docs/why-cutouts-have-color-halos.md](./docs/why-cutouts-have-color-halos.md): Technical explainer on segmentation vs alpha matting vs foreground color decontamination.
 - [GOAL.md](./GOAL.md): Project goal, MatteKit 0.4.0 parity requirements, and milestones.
 - [ENGINEERING_STANDARDS.md](./ENGINEERING_STANDARDS.md): Engineering and code quality standards.
+
+## Contributing
+
+1. Run `pnpm typecheck`, `pnpm lint`, and `pnpm test` before opening a pull request.
+2. Run `pnpm test:e2e` locally on a machine with WebGPU support (GitHub Actions runners do not have a GPU).
+3. Keep `packages/mattekit` free of runtime third-party dependencies and match the CPU reference parity tolerances defined in [AGENTS.md](./AGENTS.md).
 
 ## License
 

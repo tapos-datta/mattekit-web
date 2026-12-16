@@ -765,6 +765,199 @@ button.help-button:hover {
   justify-content: space-between;
 }
 
+.unavailable-guide {
+  margin-top: 8px;
+}
+
+.unavailable-guide a {
+  color: var(--accent);
+}
+
+#app:has(.unavailable) {
+  height: auto;
+}
+
+.noscript-banner {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--secondary);
+  text-align: center;
+}
+
+.overview {
+  width: min(1040px, 100%);
+  margin: 0 auto;
+  padding: 56px 24px 72px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 48px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.overview a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.overview a:hover {
+  text-decoration: underline;
+}
+
+.overview-hero {
+  display: grid;
+  gap: 14px;
+  max-width: 68ch;
+}
+
+.overview-eyebrow {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.overview-hero h2 {
+  font-size: clamp(24px, 3.5vw, 34px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.overview-lead {
+  color: var(--secondary);
+  font-size: 16px;
+}
+
+.overview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.overview-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--control);
+  color: var(--text) !important;
+  font-weight: 600;
+  text-decoration: none !important;
+}
+
+.overview-button:hover {
+  border-color: var(--track);
+  background: var(--control-active);
+}
+
+.overview-button.is-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent) !important;
+}
+
+.overview-button.is-primary:hover {
+  background: color-mix(in srgb, var(--accent) 88%, #ffffff);
+}
+
+.overview-figure {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.overview-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--stage);
+}
+
+.overview-figure figcaption {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.overview-section {
+  display: grid;
+  gap: 18px;
+}
+
+.overview-section > h2 {
+  font-size: 20px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.overview-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.overview-card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.overview-card h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.overview-card p,
+.overview-copy {
+  color: var(--secondary);
+}
+
+.overview code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--control);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.overview-code {
+  margin: 0;
+  padding: 16px 18px;
+  overflow-x: auto;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--stage);
+}
+
+.overview-code code {
+  padding: 0;
+  background: transparent;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.overview-footer {
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+
 @media (max-width: 1180px) {
   .toolbar-label {
     display: none;
@@ -773,6 +966,10 @@ button.help-button:hover {
 
 /* The open inspector takes space from the canvas, so the effect of a setting stays visible. */
 @media (max-width: 1023px) {
+  .privacy {
+    display: none;
+  }
+
   .editor:not(:has(.inspector.is-open)) {
     grid-template-columns: minmax(0, 1fr);
   }
